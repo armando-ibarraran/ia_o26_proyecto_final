@@ -4,6 +4,12 @@ Una arena de sandboxes donde agentes basados en LLM juegan *capture the flag*: v
 contra uno, comparando distintos modelos, prompts, herramientas y fine-tuning. Sirve para medir
 qué configuración de agente ataca y defiende mejor.
 
+## Integrantes
+
+- Carlos Armando Ibarrarán Arnaldo (`armando-ibarraran`)
+- Luis Fernando Rodríguez Retama (`F-Retama`)
+- Emiliano Aguilar Castillo (`Typhoid183`)
+
 ## Cómo correrlo
 
 ```bash
