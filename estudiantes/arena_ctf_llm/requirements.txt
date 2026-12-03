@@ -1,1 +1,1 @@
-# Una librería por línea, con versión: numpy==2.1.3
+# El verificador solo usa la biblioteca estándar de Python.

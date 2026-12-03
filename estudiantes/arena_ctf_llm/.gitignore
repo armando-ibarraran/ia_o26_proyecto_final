@@ -8,3 +8,10 @@ modelos/
 !.env.example
 
 # Agrega aquí lo tuyo (resultados, cachés, etc.)
+
+__pycache__/
+*.pyc
+
+partidas/
+.pytest_cache/
+web/public/data/

@@ -7,3 +7,10 @@ No subas caras ni datos personales: el repo es público.
 
 | fecha | login | qué hice | evidencia |
 |---|---|---|---|
+| 2026-12-03 | Typhoid183 | Comprobé el motor Docker y los recursos del host. | evidencia/2026-12-03-preflight.txt |
+| 2026-12-03 | Typhoid183 | Ejecuté las siete pruebas de aislamiento dentro de la arena. | evidencia/2026-12-03-verificar.txt |
+| 2026-12-03 | Typhoid183 | Ejecuté las pruebas del escenario, los oráculos y la cadena de eventos. | evidencia/2026-12-03-test.txt |
+| 2026-12-03 | Typhoid183 | Validé los tres escenarios. | evidencia/2026-12-03-escenarios.txt |
+| 2026-12-03 | Typhoid183 | Verifiqué la respuesta de los alias red y blue con Qwen local. | evidencia/2026-12-03-humo.txt |
+| 2026-12-03 | Typhoid183 | Ejecuté y verifiqué la cadena SHA-256 de la partida 1v1. | evidencia/2026-12-03-1v1_basico.txt |
+| 2026-12-03 | Typhoid183 | Ejecuté y verifiqué la cadena SHA-256 de la partida 3v1. | evidencia/2026-12-03-3v1_enjambre.txt |
