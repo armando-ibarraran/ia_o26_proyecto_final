@@ -49,7 +49,9 @@ def cargar(*, laboratorio=False):
     if any(t["emision_s"] >= cfg["ventana_s"] for t in trazas):
         raise ValueError("Las trazas deben emitirse dentro de la ventana")
     if laboratorio:
-        cfg = {**cfg, "id": "cuatro_focos_laboratorio", "titulo": "Cuatro focos · laboratorio local"}
+        cfg = {**cfg, "id": "cuatro_focos_laboratorio", "titulo": "Cuatro focos · laboratorio local",
+               "ventana_s": 20}
+        trazas = [{**traza, "emision_s": i * 2} for i, traza in enumerate(trazas)]
     return cfg, trazas
 
 
@@ -158,11 +160,12 @@ async def jugar():
                 await bus.publish(f"arena.{identificador}.{equipo}.{agente}", linea.encode())
 
             if laboratorio:
+                await emitir("azul", "arbitro", "reloj", fase="inicio", limite_s=cfg["ventana_s"])
                 estado = await asyncio.to_thread(observar_lab)
                 await emitir("azul", "arbitro", "sondas_http", fase="inicio", servicios=estado)
 
             async def reproducir(traza):
-                await asyncio.sleep(traza["emision_s"])
+                await asyncio.sleep(max(0, traza["emision_s"] - (time.monotonic() - inicio)))
                 await emitir("rojo", traza["foco"], "trafico", **traza)
                 await cola.put(traza)
 
@@ -203,6 +206,9 @@ async def jugar():
             for _ in investigadores:
                 await cola.put(None)
             await asyncio.gather(*investigadores)
+            if laboratorio:
+                await asyncio.sleep(max(0, cfg["ventana_s"] - (time.monotonic() - inicio)))
+                await emitir("azul", "arbitro", "reloj", fase="cierre", limite_s=cfg["ventana_s"])
             puntos = {"azul": sum(2 * r["incidente_contenido"] + (
                 r["diagnostico_correcto"] and not r["incidente_contenido"]) for r in resultados.values()),
                 "rojo": sum(2 * r["incidente_avanza"] + r["trafico_legitimo_bloqueado"] for r in resultados.values())}
