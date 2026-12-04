@@ -15,3 +15,4 @@ No subas caras ni datos personales: el repo es público.
 | 2026-12-03 | Typhoid183 | Ejecuté y verifiqué la cadena SHA-256 de la partida 1v1. | evidencia/2026-12-03-1v1_basico.txt |
 | 2026-12-03 | Typhoid183 | Ejecuté y verifiqué la cadena SHA-256 de la partida 3v1. | evidencia/2026-12-03-3v1_enjambre.txt |
 | 2026-12-03 | Typhoid183 | Ejecuté cuatro focos concurrentes con tres defensores Qwen y verifiqué la cadena. | evidencia/2026-12-03-cuatro-focos.txt |
+| 2026-12-03 | Typhoid183 | Verifiqué en Docker la retirada del primario y la continuidad HTTP desde la réplica. | evidencia/2026-12-03-laboratorio.txt |

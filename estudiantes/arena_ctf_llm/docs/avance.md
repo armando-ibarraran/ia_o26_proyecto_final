@@ -190,3 +190,7 @@ El colector registró dos lotes de tres spans, uno por ronda en cada partida rea
 ## Cuatro focos, tres defensores
 
 La primera ejecución expuso un problema de formato en tres decisiones de Qwen. Tras ajustar la solicitud a LiteLLM, la repetición registró cuatro decisiones válidas y azul ganó 7–0 en 3.385 segundos. Los cuatro eventos de tráfico llegaron antes de las asignaciones. El panel devolvió 13 eventos y el verificador confirmó el hash final. Pytest aprobó cinco pruebas. Consulte el reporte guardado en evidencia/2026-12-03-cuatro-focos.txt.
+
+## Laboratorio local
+
+Cuatro contenedores quedaron saludables en la red interna laboratorio. En la partida 12e4d8f37420438aac3c89964ce969e0, el web primario devolvió 503 al retirarlo y el portal siguió devolviendo 200 desde la réplica. Al terminar se restauró el primario y el portal volvió a responder desde web. El reporte y las sondas están en evidencia/2026-12-03-laboratorio.txt.

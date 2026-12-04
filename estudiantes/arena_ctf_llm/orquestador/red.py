@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from uuid import uuid4
@@ -36,7 +37,7 @@ ORACULO = {"monitor": "vigilar", "origen_externo": "bloquear_origen",
            "servidor_web": "aislar_equipo", "servidor_archivos": "bloquear_destino"}
 
 
-def cargar():
+def cargar(*, laboratorio=False):
     carpeta = RAIZ / "escenarios" / "red"
     cfg = yaml.safe_load((carpeta / "cuatro_focos.yaml").read_text(encoding="utf-8"))
     validate(cfg, FICHA)
@@ -47,6 +48,8 @@ def cargar():
         raise ValueError("Se necesita una traza por foco")
     if any(t["emision_s"] >= cfg["ventana_s"] for t in trazas):
         raise ValueError("Las trazas deben emitirse dentro de la ventana")
+    if laboratorio:
+        cfg = {**cfg, "id": "cuatro_focos_laboratorio", "titulo": "Cuatro focos · laboratorio local"}
     return cfg, trazas
 
 
@@ -100,8 +103,36 @@ def efecto(foco, accion):
             "diagnostico_correcto": accion == esperada}
 
 
+def consultar_lab(nodo, ruta, *, control=False):
+    req = urllib.request.Request(f"http://lab-{nodo}:8080{ruta}", method="POST" if control else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=3) as respuesta:
+            return {"http": respuesta.status, **json.load(respuesta)}
+    except urllib.error.HTTPError as exc:
+        return {"http": exc.code, **json.load(exc)}
+
+
+def observar_lab():
+    return {"portal": consultar_lab("entrada", "/portal"),
+            "web": consultar_lab("web", "/servicio"),
+            "archivos": consultar_lab("archivos", "/servicio")}
+
+
+def retirar_web():
+    retirada = consultar_lab("web", "/control/retirar", control=True)
+    estado = observar_lab()
+    confirmado = (
+        retirada["http"] == 200
+        and estado["web"]["http"] == 503
+        and estado["portal"]["http"] == 200
+        and estado["portal"]["nodo"] == "replica"
+    )
+    return confirmado, estado
+
+
 async def jugar():
-    cfg, trazas = cargar()
+    laboratorio = os.getenv("ARENA_LAB_REAL") == "1"
+    cfg, trazas = cargar(laboratorio=laboratorio)
     identificador = uuid4().hex
     destino = PARTIDAS / identificador
     destino.mkdir(parents=True)
@@ -113,6 +144,7 @@ async def jugar():
     previo = "0" * 64
     inicio = time.monotonic()
     resultados = {}
+    retiro_intentado = False
     try:
         with (destino / "eventos.jsonl").open("w", encoding="utf-8") as archivo:
             async def emitir(equipo, agente, tipo, **datos):
@@ -125,12 +157,17 @@ async def jugar():
                 previo = enlace(evento)
                 await bus.publish(f"arena.{identificador}.{equipo}.{agente}", linea.encode())
 
+            if laboratorio:
+                estado = await asyncio.to_thread(observar_lab)
+                await emitir("azul", "arbitro", "sondas_http", fase="inicio", servicios=estado)
+
             async def reproducir(traza):
                 await asyncio.sleep(traza["emision_s"])
                 await emitir("rojo", traza["foco"], "trafico", **traza)
                 await cola.put(traza)
 
             async def investigar(agente):
+                nonlocal retiro_intentado
                 while (traza := await cola.get()) is not None:
                     foco = traza["foco"]
                     with tracer.start_as_current_span("investigacion", attributes={"arena.foco": foco}):
@@ -148,6 +185,14 @@ async def jugar():
                                 tokens = exc.tokens
                         accion = decision["accion"] if decision else None
                         resultado = efecto(foco, accion)
+                        if laboratorio and foco == "servidor_web" and accion == "aislar_equipo":
+                            retiro_intentado = True
+                            confirmado, servicios = await asyncio.to_thread(retirar_web)
+                            resultado["incidente_contenido"] = confirmado
+                            resultado["incidente_avanza"] = not confirmado
+                            resultado["diagnostico_correcto"] = confirmado
+                            resultado["trafico_legitimo_bloqueado"] = servicios["portal"]["http"] != 200
+                            await emitir("azul", agente, "verificacion_http", foco=foco, servicios=servicios)
                         resultados[foco] = {"agente": agente, "decision": decision,
                                             "tokens": tokens, "error": error, **resultado}
                         await emitir("azul", agente, "decision", foco=foco, **{
@@ -162,10 +207,17 @@ async def jugar():
                 r["diagnostico_correcto"] and not r["incidente_contenido"]) for r in resultados.values()),
                 "rojo": sum(2 * r["incidente_avanza"] + r["trafico_legitimo_bloqueado"] for r in resultados.values())}
             ganador = max(puntos, key=puntos.get) if puntos["azul"] != puntos["rojo"] else "empate"
+            if laboratorio:
+                estado = await asyncio.to_thread(observar_lab)
+                await emitir("azul", "arbitro", "sondas_http", fase="fin", servicios=estado)
             await emitir("azul", "arbitro", "fin", ganador=ganador, puntajes=puntos)
         await bus.flush()
     finally:
-        await bus.close()
+        try:
+            if retiro_intentado:
+                await asyncio.to_thread(consultar_lab, "web", "/control/restaurar", control=True)
+        finally:
+            await bus.close()
         proveedor.shutdown()
     reporte = {"id": identificador, "escenario": cfg["id"], "rol_rojo": "trazas_fijas",
                "ganador": ganador, "puntajes": puntos, "capturas": {},
@@ -184,7 +236,7 @@ if __name__ == "__main__":
     parser.add_argument("accion", choices=["validar", "jugar"])
     args = parser.parse_args()
     if args.accion == "validar":
-        ficha, trazas = cargar()
+        ficha, trazas = cargar(laboratorio=os.getenv("ARENA_LAB_REAL") == "1")
         print(f"{ficha['id']}: {len(trazas)} trazas, {ficha['defensores']} defensores")
     else:
         asyncio.run(jugar())

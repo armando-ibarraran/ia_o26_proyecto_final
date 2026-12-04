@@ -51,13 +51,16 @@ def estado():
 @app.get("/api/escenarios")
 def escenarios():
     base = [{"nombre": ruta.stem, **cargar(ruta.stem)} for ruta in sorted(ESCENARIOS.glob("*.yaml"))]
-    return base + [{"nombre": "cuatro_focos", **cargar_red()[0]}]
+    for laboratorio in (False, True):
+        ficha, _ = cargar_red(laboratorio=laboratorio)
+        base.append({"nombre": ficha["id"], **ficha})
+    return base
 
 
 @app.get("/api/escenarios/{nombre}")
 def escenario(nombre: str):
-    if nombre == "cuatro_focos":
-        return {"nombre": nombre, **cargar_red()[0]}
+    if nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
+        return {"nombre": nombre, **cargar_red(laboratorio=nombre.endswith("_laboratorio"))[0]}
     try:
         return {"nombre": nombre, **cargar(nombre)}
     except (FileNotFoundError, ValueError):
