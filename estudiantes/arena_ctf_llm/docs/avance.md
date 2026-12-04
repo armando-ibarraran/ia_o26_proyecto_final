@@ -194,3 +194,6 @@ La primera ejecución expuso un problema de formato en tres decisiones de Qwen. 
 ## Laboratorio local
 
 Cuatro contenedores quedaron saludables en la red interna laboratorio. En la partida 12e4d8f37420438aac3c89964ce969e0, el web primario devolvió 503 al retirarlo y el portal siguió devolviendo 200 desde la réplica. Al terminar se restauró el primario y el portal volvió a responder desde web. El reporte y las sondas están en evidencia/2026-12-03-laboratorio.txt.
+
+## Notas attack-defense
+Se integraron dos Qwen3 4B independientes por LiteLLM, servicios HTTP de notas por equipo, checker autenticado y arbitraje de banderas exactas con reloj. La corrida 075313d5c33542a08be79acb7319c7a1 terminó 36-36, con dos capturas por equipo. Los modelos no eligieron parchear. La corrida baseline 8d19ec9c1836456ebe3e58d11f70fedd verificó los dos parches, HTTP 403 al rival y disponibilidad autorizada. Pasaron seis tests. El script scripts/partida-ad.ps1 se ejecutó de principio a fin. Véase docs/attack_defense.md.
