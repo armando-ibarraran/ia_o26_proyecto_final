@@ -61,8 +61,13 @@ partidas:
 	@$(COMPOSE) exec -T panel python -c 'import json,panel; print(json.dumps(panel.partidas(), indent=2))'
 
 test:
-	@$(COMPOSE) run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py
+	@$(COMPOSE) run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py pruebas_red.py
 
 exportar:
 	@mkdir -p web/public/data
 	@for recurso in estado escenarios partidas; do curl -fsS "http://$${TS_IP:-127.0.0.1}:8000/api/$$recurso" -o "web/public/data/$$recurso.json" || exit; done
+
+.PHONY: partida-red
+
+partida-red:
+	@$(COMPOSE) run --build --rm --no-deps orquestador python -m orquestador.red jugar

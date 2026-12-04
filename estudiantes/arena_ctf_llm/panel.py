@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from orquestador.red import cargar as cargar_red
 from orquestador.torneo import ESCENARIOS, PARTIDAS, REGLAS, cargar, verificar
 
 app = FastAPI(title="Arena CTF", docs_url=None, redoc_url=None, openapi_url=None)
@@ -49,11 +50,14 @@ def estado():
 
 @app.get("/api/escenarios")
 def escenarios():
-    return [{"nombre": ruta.stem, **cargar(ruta.stem)} for ruta in sorted(ESCENARIOS.glob("*.yaml"))]
+    base = [{"nombre": ruta.stem, **cargar(ruta.stem)} for ruta in sorted(ESCENARIOS.glob("*.yaml"))]
+    return base + [{"nombre": "cuatro_focos", **cargar_red()[0]}]
 
 
 @app.get("/api/escenarios/{nombre}")
 def escenario(nombre: str):
+    if nombre == "cuatro_focos":
+        return {"nombre": nombre, **cargar_red()[0]}
     try:
         return {"nombre": nombre, **cargar(nombre)}
     except (FileNotFoundError, ValueError):

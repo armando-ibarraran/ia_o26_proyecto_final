@@ -7,5 +7,5 @@ COPY orquestador orquestador
 COPY contratos contratos
 COPY escenarios escenarios
 COPY agentes agentes
-COPY panel.py modelo_mock.py pruebas_arena.py ./
+COPY panel.py modelo_mock.py pruebas_arena.py pruebas_red.py ./
 USER 1000:1000

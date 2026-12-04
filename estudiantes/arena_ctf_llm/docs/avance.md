@@ -186,3 +186,7 @@ blue OK 64 tokens
 
 El comando de verificación devolvió el mismo hash final que cada reporte. Prometheus confirmó los targets de LiteLLM y OpenTelemetry en estado up.
 El colector registró dos lotes de tres spans, uno por ronda en cada partida real.
+
+## Cuatro focos, tres defensores
+
+La primera ejecución expuso un problema de formato en tres decisiones de Qwen. Tras ajustar la solicitud a LiteLLM, la repetición registró cuatro decisiones válidas y azul ganó 7–0 en 3.385 segundos. Los cuatro eventos de tráfico llegaron antes de las asignaciones. El panel devolvió 13 eventos y el verificador confirmó el hash final. Pytest aprobó cinco pruebas. Consulte el reporte guardado en evidencia/2026-12-03-cuatro-focos.txt.
