@@ -17,8 +17,8 @@ foreach ($nombre in @('arena-qwen4b-rojo','arena-qwen4b-azul')) {
         if ($LASTEXITCODE -ne 0) { throw "No se pudo conectar $nombre" }
     }
 }
-$dc = @('-f','compose.yaml','-f','compose.gpu.yaml','-f','compose.ad.yaml')
-docker compose @dc up -d --build --wait --wait-timeout 180 ad-rojo ad-azul litellm
+$dc = @('-f','compose.yaml','-f','compose.ad.yaml')
+docker compose @dc up -d --build --wait --wait-timeout 180 ad-rojo ad-azul litellm nats otel
 if ($LASTEXITCODE -ne 0) { throw 'No arrancaron los servicios CTF' }
 $extra = @()
 if ($Baseline) { $extra += '--baseline' }

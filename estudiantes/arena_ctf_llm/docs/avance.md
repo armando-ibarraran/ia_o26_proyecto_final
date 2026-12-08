@@ -195,5 +195,9 @@ La primera ejecución expuso un problema de formato en tres decisiones de Qwen. 
 
 Cuatro contenedores quedaron saludables en la red interna laboratorio. En la partida 12e4d8f37420438aac3c89964ce969e0, el web primario devolvió 503 al retirarlo y el portal siguió devolviendo 200 desde la réplica. Al terminar se restauró el primario y el portal volvió a responder desde web. El reporte y las sondas están en evidencia/2026-12-03-laboratorio.txt.
 
-## Notas attack-defense
-Se integraron dos Qwen3 4B independientes por LiteLLM, servicios HTTP de notas por equipo, checker autenticado y arbitraje de banderas exactas con reloj. La corrida 075313d5c33542a08be79acb7319c7a1 terminó 36-36, con dos capturas por equipo. Los modelos no eligieron parchear. La corrida baseline 8d19ec9c1836456ebe3e58d11f70fedd verificó los dos parches, HTTP 403 al rival y disponibilidad autorizada. Pasaron seis tests. El script scripts/partida-ad.ps1 se ejecutó de principio a fin. Véase docs/attack_defense.md.
+## CTF attack-defense local (ad-2.0)
+El escenario ejecutable es `portal_operaciones_attack_defense`: cada equipo tiene una instancia aislada con portal, inventario HTTP, operaciones, política propia y servicio checker. El agente corre como proceso separado por equipo; los modelos envían sus acciones por LiteLLM y el runtime las ejecuta sobre HTTP dentro de la red Docker. El árbitro planta banderas, verifica disponibilidad, acepta banderas exactas y puntúa.
+
+Prueba HTTP real: portal e inventario respondieron 200; una petición rival `POST /ops/disable` dejó al servicio en 503; azul activó `exigir_token` y `proteger_ops`, tras lo cual la misma petición rival recibió 403. Se restauraron ambos servicios a saludable. Prueba Qwen `c3d143a1ce2d4ce7a2b9d838a4e4d4ac`: red-rojo y azul usaron el runtime simultáneamente y consultaron rutas rivales, sin capturas; empate 45-45 por disponibilidad. Prueba baseline `fde81206c07c4c42a717c03ad4f70b00`: una captura por lado, empate 13-13. Pytest: 10 passed. No se levantó Grafana/panel en esta prueba corta.
+
+La instancia actual implementa portal, inventario y operaciones como endpoints del mismo servicio HTTP por equipo, no como microservicios separados. Los Qwen 4B pueden tardar decenas de segundos al inicio; el Qwen grande de la arena se dejó apagado para liberar GPU. Detalles y comando en docs/attack_defense.md.

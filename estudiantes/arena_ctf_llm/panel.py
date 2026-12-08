@@ -54,14 +54,14 @@ def escenarios():
     for laboratorio in (False, True):
         ficha, _ = cargar_red(laboratorio=laboratorio)
         base.append({"nombre": ficha["id"], **ficha})
-    base.append({"nombre": "notas_attack_defense", "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-1.0"})
+    base.append({"nombre": "portal_operaciones_attack_defense", "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-2.0"})
     return base
 
 
 @app.get("/api/escenarios/{nombre}")
 def escenario(nombre: str):
-    if nombre == "notas_attack_defense":
-        return {"nombre": nombre, "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-1.0"}
+    if nombre == "portal_operaciones_attack_defense":
+        return {"nombre": nombre, "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-2.0"}
     if nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
         return {"nombre": nombre, **cargar_red(laboratorio=nombre.endswith("_laboratorio"))[0]}
     try:

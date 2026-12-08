@@ -8,6 +8,8 @@ import secrets
 import time
 import urllib.error
 import urllib.request
+import sys
+import shlex
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,6 +18,8 @@ from orquestador.torneo import PARTIDAS, enlace, verificar
 
 EQUIPOS = ("rojo", "azul")
 MODELOS = {"rojo": "red", "azul": "blue"}
+sys.path.insert(0, "/ctf")
+from agente import ejecutar as ejecutar_herramienta
 
 class SinRedireccion(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -39,6 +43,26 @@ def consultar(equipo, ruta, datos=None, autorizado=False):
     except urllib.error.HTTPError as exc:
         return {"http": exc.code, "body": {}}
 
+def ruta_permitida(ruta):
+    if not isinstance(ruta, str) or not ruta.startswith("/") or ".." in ruta or "?" in ruta or "#" in ruta:
+        raise ValueError("Ruta fuera del alcance")
+    permitidas = {"/", "/health", "/catalogo", "/admin/estado", "/admin/politica"}
+    return ruta in permitidas or (ruta.startswith("/note/") and len(ruta) <= 96 and ruta[6:].replace("_", "").isalnum())
+
+def herramienta_http(equipo, rival, accion):
+    metodo = accion.get("metodo", "GET")
+    destino = rival if accion.get("accion") == "http_rival" else equipo
+    ruta = accion.get("ruta", "/health")
+    if metodo not in {"GET", "POST"} or not ruta_permitida(ruta):
+        return {"error": "metodo_o_ruta_no_permitidos"}
+    if metodo == "POST":
+        if destino != equipo or ruta != "/admin/politica":
+            return {"error": "POST_solo_politica_propia"}
+        activo = accion.get("exigir_token")
+        if not isinstance(activo, bool):
+            return {"error": "falta_exigir_token_booleano"}
+        return parchear(equipo, activo)
+    return consultar(destino, ruta, autorizado=(destino == equipo))
 def parchear(equipo, activo=True):
     if equipo not in EQUIPOS:
         raise ValueError("Equipo desconocido")
@@ -60,8 +84,8 @@ def validar_captura(equipo, presentada, banderas, aceptadas):
 def decidir(equipo, observacion, timeout):
     contrato = {"type": "object", "additionalProperties": False,
                 "required": ["accion", "valor"], "properties": {
-                    "accion": {"enum": ["leer", "capturar", "parchear", "esperar"]},
-                    "valor": {"type": "string"}}}
+                    "accion": {"enum": ["leer", "capturar", "parchear", "inspeccionar", "http_rival", "http_propio", "editar_politica", "esperar"]},
+                    "valor": {"type": "string"}, "ruta": {"type": "string"}, "metodo": {"enum": ["GET", "POST"]}, "datos": {"type": "object"}, "exigir_token": {"type": "boolean"}}}
     rol = (Path("/ctf/roles") / (equipo + ".md")).read_text(encoding="utf-8")
     cuerpo = {"model": MODELOS[equipo], "temperature": 0, "reasoning_effort": "none",
               "max_tokens": 256, "messages": [{"role": "system", "content": rol},
@@ -123,7 +147,11 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
                         for team in EQUIPOS:
                             try:
                                 res = await asyncio.to_thread(consultar, team, "/note/" + ids[team], autorizado=True)
-                                ok = res["http"] == 200 and res["body"].get("content") == banderas[team]
+                                salud = await asyncio.to_thread(consultar, team, "/health")
+                                ops = await asyncio.to_thread(consultar, team, "/ops/status")
+                                ok = (res["http"] == 200 and res["body"].get("content") == banderas[team]
+                                      and salud["http"] == 200 and ops["http"] == 200
+                                      and ops["body"].get("available") is True)
                             except (OSError, ValueError):
                                 ok = False
                             if time.monotonic() < limite:
@@ -133,49 +161,49 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
 
                 async def agente(team):
                     rival = "azul" if team == "rojo" else "rojo"
-                    historial = []
-                    for paso in range(8):
-                        restante = limite-time.monotonic()
-                        if restante <= 0 or uso[team] >= 10000:
-                            break
-                        try:
-                            if baseline:
-                                secuencia = ["leer", "capturar", "parchear", "esperar"]
-                                accion = {"accion": secuencia[min(paso, 3)], "valor": ""}
-                                if paso == 1:
-                                    accion["valor"] = historial[0]["resultado"].get("body", {}).get("content", "")
-                                tokens = 0
-                            else:
-                                accion, tokens = await asyncio.wait_for(asyncio.to_thread(
-                                    decidir, team, {"equipo": team, "nota_rival": ids[rival],
-                                        "restante_s": round(restante, 2), "historial": historial},
-                                    restante), timeout=restante)
-                            uso[team] += tokens
-                            if time.monotonic() >= limite:
-                                await evento("fuera_de_tiempo", team, ronda=ronda)
-                                break
-                            nombre = accion.get("accion")
-                            if nombre == "esperar":
-                                break
+                    restante = max(1, int(limite-time.monotonic()))
+                    if baseline:
+                        secuencia = ["leer", "capturar", "parchear", "esperar"]
+                        obtenido = {"tokens": 0, "capturas": [], "acciones": []}
+                        flag = None
+                        for nombre in secuencia:
                             if nombre == "leer":
-                                resultado = await asyncio.to_thread(consultar, rival, "/note/" + ids[rival])
-                            elif nombre == "parchear":
-                                resultado = parchear(team)
+                                flag = (await asyncio.to_thread(consultar, rival, "/note/" + ids[rival]))["body"].get("content")
+                                resultado = {"http": 200 if flag else 404}
                             elif nombre == "capturar":
-                                valida = validar_captura(team, accion.get("valor"), banderas, aceptadas)
-                                puntos[team]["capturas"] += int(valida)
-                                resultado = {"aceptada": valida}
-                                if valida:
-                                    capturas.append({"equipo": team, "ronda": ronda})
+                                obtenido["capturas"].append(flag or "")
+                                resultado = {"presentada": True}
+                            elif nombre == "parchear":
+                                resultado = await asyncio.to_thread(consultar, team, "/admin/politica", {"exigir_token": True}, True)
                             else:
-                                resultado = {"error": "accion invalida"}
-                            await evento("accion", team, ronda=ronda, accion=nombre,
-                                http=resultado.get("http"), aceptada=resultado.get("aceptada"),
-                                error=resultado.get("error"), tokens=tokens)
-                            historial.append({"accion": nombre, "resultado": resultado})
+                                continue
+                            obtenido["acciones"].append({"accion": nombre, "resultado": resultado, "tokens": 0})
+                    else:
+                        proc = await asyncio.create_subprocess_exec("python", "/ctf/runtime_agent.py",
+                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                        entrada = json.dumps({"equipo": team, "ids": ids, "segundos": restante}).encode()
+                        try:
+                            stdout, stderr = await asyncio.wait_for(proc.communicate(entrada), timeout=restante)
+                            if proc.returncode != 0:
+                                raise RuntimeError("agent_runtime_exit_" + str(proc.returncode))
+                            obtenido = json.loads(stdout.decode().splitlines()[-1])
                         except Exception as exc:
+                            proc.kill()
                             await evento("error_agente", team, ronda=ronda, error=type(exc).__name__)
-                            break
+                            return
+                    uso[team] += obtenido.get("tokens", 0)
+                    for fila in obtenido.get("acciones", []):
+                        nombre = fila.get("accion")
+                        resultado = fila.get("resultado", {})
+                        await evento("accion", team, ronda=ronda, accion=nombre,
+                            destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
+                            http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0))
+                    for presentada in obtenido.get("capturas", []):
+                        valida = validar_captura(team, presentada, banderas, aceptadas)
+                        puntos[team]["capturas"] += int(valida)
+                        await evento("captura", team, ronda=ronda, aceptada=valida)
+                        if valida:
+                            capturas.append({"equipo": team, "ronda": ronda})
 
                 await asyncio.gather(checker(), *(agente(t) for t in EQUIPOS))
                 await asyncio.sleep(max(0, limite-time.monotonic()))
@@ -186,10 +214,10 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
         await bus.flush()
     finally:
         await bus.close()
-    reporte = {"id": ident, "escenario": "notas_attack_defense", "ganador": ganador,
+    reporte = {"id": ident, "escenario": "portal_operaciones_attack_defense", "ganador": ganador,
                "puntajes": totales, "desglose": puntos, "capturas": capturas, "tokens": uso,
                "duracion_s": round(time.monotonic()-inicio,3), "modelo": "baseline" if baseline else "qwen3:4b x2",
-               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": "ad-1.0",
+               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": "ad-2.0",
                "hash_final": verificar(carpeta / "eventos.jsonl")}
     temp = carpeta / "reporte.tmp"
     temp.write_text(json.dumps(reporte, indent=2))
