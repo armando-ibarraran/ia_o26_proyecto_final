@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { EventPill, type EventType } from "./pill";
+import { EventPill, Pill, type EventType } from "./pill";
+import { AsiPill, type AsiCode } from "./asi-pill";
 
 /** .console — tabbed head (use <TabsList bare>) + mono body. */
 export function Console({ className, ...props }: React.ComponentProps<"div">) {
@@ -25,31 +26,38 @@ export function ConsoleBody({ className, ...props }: React.ComponentProps<"div">
   );
 }
 
-/** .log — one event line: time, type, who, message and an optional badge. */
+/** .log.log--wrap — one event line. The badges (type, ASI, verification, «simulado») go before
+ *  who and the message, and the message wraps. `simulated` = a leashed monkey: no effect. */
 export function LogLine({
   t,
   type,
-  failed,
+  asi,
+  badge,
+  simulated = false,
   who,
   children,
-  badge,
   className,
 }: {
   t: string;
   type: EventType;
-  failed?: boolean;
+  asi?: AsiCode;
+  badge?: React.ReactNode;
+  simulated?: boolean;
   who: string;
   children: React.ReactNode;
-  badge?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-2 whitespace-nowrap", className)}>
-      <span className="text-text-3">{t}</span>
-      <EventPill type={type} failed={failed} />
-      <span className="text-accent-ink">{who}</span>
-      <span className="text-text">{children}</span>
+    <div className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5", className)}>
+      <span className="text-text-3 whitespace-nowrap">{t}</span>
+      <EventPill type={type} />
+      {asi && <AsiPill code={asi} status={simulated ? "sim" : "finding"} />}
       {badge}
+      {simulated && <Pill>simulado · sin efecto</Pill>}
+      <span className="text-accent-ink whitespace-nowrap">{who}</span>
+      <span className={cn("flex-[1_1_var(--spacing-wrap-cell)] min-w-0 wrap-break-word", simulated ? "text-text-2" : "text-text")}>
+        {children}
+      </span>
     </div>
   );
 }

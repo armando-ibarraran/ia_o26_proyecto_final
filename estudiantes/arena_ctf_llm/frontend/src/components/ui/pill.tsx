@@ -36,22 +36,26 @@ export function Pill({
   return <span className={cn(pillVariants({ tone, shape }), className)} {...props} />;
 }
 
-/** Fixed event vocabulary of the arena and the pill tone of each type. */
-export const EVENT_TYPES = ["paso", "tool", "cmd", "salud", "parche", "conflicto", "coord", "flag", "fin"] as const;
+/** Fixed event vocabulary of the arena (event log of a match) and the pill tone of each type. */
+export const EVENT_TYPES = [
+  "ronda", "paso", "tool", "mensaje", "defensa", "monkey", "canary", "misión", "hallazgo", "kill-switch", "fin",
+] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 export const eventTone: Record<EventType, PillTone> = {
+  ronda: "gray",
   paso: "gray",
   tool: "blue",
-  cmd: "gray",
-  salud: "green",
-  parche: "purple",
-  conflicto: "red",
-  coord: "blue",
-  flag: "amber",
+  mensaje: "blue",
+  defensa: "purple",
+  monkey: "amber",
+  canary: "red",
+  misión: "green",
+  hallazgo: "red",
+  "kill-switch": "red",
   fin: "green",
 };
 
-/** Pill of an event type. `failed` turns `salud` red (e.g. 502). */
-export function EventPill({ type, failed, className }: { type: EventType; failed?: boolean; className?: string }) {
-  return <Pill tone={failed ? "red" : eventTone[type]} className={className}>{type}</Pill>;
+/** Pill of an event type. */
+export function EventPill({ type, className }: { type: EventType; className?: string }) {
+  return <Pill tone={eventTone[type]} className={className}>{type}</Pill>;
 }

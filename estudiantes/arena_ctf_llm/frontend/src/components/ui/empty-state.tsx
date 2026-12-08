@@ -2,7 +2,7 @@ import * as React from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** .empty — dashed box with icon, title, text and optional action. */
+/** .empty — solid box with icon, title, text and optional action. */
 export function EmptyState({
   icon,
   title,
@@ -13,7 +13,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "grid justify-items-center gap-1.5 px-4 py-6 text-center text-text-2 bg-surface-2 border border-dashed border-border-strong rounded-lg [&_svg]:size-6 [&_svg]:text-text-3",
+        "grid justify-items-center gap-1.5 px-4 py-6 text-center text-text-2 bg-surface-2 border border-border-strong rounded-lg [&_svg]:size-6 [&_svg]:text-text-3",
         className,
       )}
     >

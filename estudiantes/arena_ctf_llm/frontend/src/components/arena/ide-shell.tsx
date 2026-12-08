@@ -7,7 +7,8 @@ export function Canvas({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /** .frame + .pa-shell — rail 48 · list 230 · canvas (+ console) · inspector 280.
- *  ≤1100 px the inspector drops below; ≤760 px everything stacks. */
+ *  ≤1100 px the inspector drops below; ≤760 px everything stacks in the order
+ *  rail, canvas, list, inspector. */
 export function IdeShell({
   topbar,
   rail,
@@ -36,11 +37,13 @@ export function IdeShell({
           "max-md:grid-cols-1",
           // inspector: full row below the canvas at ≤1100 px
           "max-lg:[&>aside:last-child]:col-span-full max-lg:[&>aside:last-child]:border-l-0 max-lg:[&>aside:last-child]:border-t max-md:[&>aside:last-child]:col-auto",
+          // ≤760 px: the canvas goes before the list, the inspector last
+          "max-md:[&>:nth-child(2)]:order-2 max-md:[&>aside:last-child]:order-3",
         )}
       >
         {rail}
         {list}
-        <div className="flex flex-col min-w-0 [&>:first-child]:flex-1">
+        <div className="flex flex-col min-w-0 [&>:first-child]:flex-1 max-md:order-1">
           {children}
           {consolePanel}
         </div>

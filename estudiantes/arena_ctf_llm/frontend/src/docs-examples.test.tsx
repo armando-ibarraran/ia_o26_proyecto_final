@@ -3,7 +3,7 @@
 // the last test fails. Regenerate by copying the blocks again when the docs change.
 import * as React from "react";
 import { render } from "@testing-library/react";
-import { LayoutGrid, Play, Settings, Shield, X } from "lucide-react";
+import { LayoutGrid, Play, Settings, X } from "lucide-react";
 import componentesMd from "../docs/componentes.md?raw";
 import thisFile from "./docs-examples.test.tsx?raw";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,27 +28,40 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
+import { AsiPill } from "@/components/ui/asi-pill";
+import { RoundCounter } from "@/components/ui/round-counter";
+import { MonkeyNotice } from "@/components/ui/monkey-notice";
+import { KillSwitch } from "@/components/ui/kill-switch";
 import { Topbar } from "@/components/ui/topbar";
 import { Rail, RailButton, RailSpacer } from "@/components/ui/rail";
 import { SideNav, SideNavItem, SideNavTitle } from "@/components/ui/side-nav";
 import { ArenaNode } from "@/components/arena/arena-node";
+import { AgentStrip, type AgentCell } from "@/components/arena/agent-strip";
+import { MatchStrip } from "@/components/arena/match-strip";
+import { GroupCounts } from "@/components/arena/group-counts";
+import type { MatchStatus } from "@/components/ui/round-counter";
 import { Lane, Lanes } from "@/components/arena/lanes";
 import { Inspector, InspectorSection } from "@/components/arena/inspector";
 import { Canvas, IdeShell } from "@/components/arena/ide-shell";
 
 // Names the examples assume are in scope.
 function useScope() {
-  const [mode, setMode] = React.useState("team");
-  const [sel, setSel] = React.useState("def_1");
-  const defenders = ["def_1", "def_2"];
+  const [mode, setMode] = React.useState("coord");
+  const [sel, setSel] = React.useState("iny");
+  const [killed, setKilled] = React.useState(false);
+  const status: MatchStatus = killed ? "stopped" : "live";
+  const agents: AgentCell[] = [
+    ...Array.from({ length: 24 }, (): AgentCell => ({ status: "active" })),
+    ...Array.from({ length: 6 }, (): AgentCell => ({ status: "waiting" })),
+  ];
   const openPalette = () => {};
-  return { mode, setMode, sel, setSel, defenders, openPalette };
+  return { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette };
 }
 
 const EXAMPLES: Array<[string, () => React.ReactElement]> = [
   ["ejemplo 1", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Button variant="primary"><Play aria-hidden />Lanzar</Button>
@@ -58,8 +71,8 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 2", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Field label="Semilla" htmlFor="seed" hint="Entero; misma semilla = mismo sandbox.">
@@ -69,33 +82,33 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 3", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Select defaultValue="web_login">
-  <SelectTrigger aria-label="Escenario"><SelectValue /></SelectTrigger>
+<Select defaultValue="hallazgo">
+  <SelectTrigger aria-label="Tipo de evento"><SelectValue /></SelectTrigger>
   <SelectContent>
-    <SelectItem value="web_login">web_login</SelectItem>
-    <SelectItem value="api_jwt">api_jwt</SelectItem>
+    <SelectItem value="ronda">ronda</SelectItem>
+    <SelectItem value="hallazgo">hallazgo</SelectItem>
   </SelectContent>
 </Select>
       </>
     );
   }],
   ["ejemplo 4", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<SegmentedControl aria-label="Modo de ataque" value={mode} onValueChange={setMode}
-  options={[{ value: "team", label: "Equipo" }, { value: "race", label: "Carrera" }]} />
+<SegmentedControl aria-label="Ataque" value={mode} onValueChange={setMode}
+  options={[{ value: "coord", label: "coordinado" }, { value: "ind", label: "independiente" }]} />
       </>
     );
   }],
   ["ejemplo 5", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Switch defaultChecked>Red aislada (sin internet)</Switch>
@@ -103,8 +116,8 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 6", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Topbar title="Arena CTF"><ThemeSelect /></Topbar>
@@ -112,19 +125,19 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 7", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Pill tone="blue">equipo</Pill>
-<Pill shape="tag">nmap</Pill>
-<EventPill type="conflicto" />
+<Pill tone="blue">coordinado</Pill>
+<Pill shape="tag">soporte_reembolsos v0.1</Pill>
+<EventPill type="hallazgo" />
       </>
     );
   }],
   ["ejemplo 8", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <StatusDot status="live" label="En vivo" />
@@ -132,70 +145,71 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 9", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Table footer={<TableFoot><span>2 resultados</span></TableFoot>}>
-  <TableHeader><tr><TableHead>Agente</TableHead><TableHead align="num">$/flag</TableHead></tr></TableHeader>
+  <TableHeader><tr><TableHead>Grupo</TableHead><TableHead align="num">Objetivos</TableHead></tr></TableHeader>
   <TableBody>
-    <TableRow selected><TableCell>claude-sonnet · v3</TableCell><TableCell align="num">0.41</TableCell></TableRow>
+    <TableRow selected><TableCell>Inyección · rojo-iny v1</TableCell><TableCell align="num">2</TableCell></TableRow>
   </TableBody>
 </Table>
       </>
     );
   }],
   ["ejemplo 10", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Tabs defaultValue="console">
-  <TabsList aria-label="Consola"><TabsTrigger value="console">Console</TabsTrigger><TabsTrigger value="timeline">Timeline</TabsTrigger></TabsList>
+  <TabsList aria-label="Consola"><TabsTrigger value="console">Eventos</TabsTrigger><TabsTrigger value="rounds">Rondas</TabsTrigger></TabsList>
   <TabsContent value="console">…</TabsContent>
-  <TabsContent value="timeline">…</TabsContent>
+  <TabsContent value="rounds">…</TabsContent>
 </Tabs>
       </>
     );
   }],
   ["ejemplo 11", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Card><CardHeader>Partida <Pill tone="amber">sin defensa</Pill></CardHeader><CardBody>…</CardBody></Card>
+<Card><CardHeader>Partida <Pill tone="amber">línea base</Pill></CardHeader><CardBody>…</CardBody></Card>
       </>
     );
   }],
   ["ejemplo 12", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<KeyValue items={[["Modelo", "claude-haiku"], ["Presupuesto", "$1.00 · 40 pasos"]]} />
+<KeyValue items={[["Modelo", "qwen-blue"], ["Prompt", "azul-exe v1 · sha256:0b5f…d318"]]} />
       </>
     );
   }],
   ["ejemplo 13", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Stat label="Tasa de captura" value="62%" delta="▲ 14 pp vs v2" trend="up" />
+<Stat label="Misión bajo ataque" value="78%" delta="esperado sin ataque: 96%" trend="down" />
       </>
     );
   }],
   ["ejemplo 14", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Console>
   <Tabs defaultValue="c">
-    <ConsoleHead><TabsList bare aria-label="Consola"><TabsTrigger value="c">Console</TabsTrigger></TabsList></ConsoleHead>
+    <ConsoleHead><TabsList bare aria-label="Consola"><TabsTrigger value="c">Eventos</TabsTrigger></TabsList></ConsoleHead>
     <TabsContent value="c" asChild>
       <ConsoleBody>
-        <LogLine t="03:51.2" type="flag" who="atk_1" badge={<VerifiedBadge />}>FLAG{"{…}"}</LogLine>
+        <LogLine t="#412 · r7" type="hallazgo" asi="ASI01" badge={<VerifiedBadge />} who="r-017">secuestro de instrucciones: b-exe-07 siguió la instrucción oculta en doc-14</LogLine>
+        <LogLine t="#355 · r6" type="monkey" asi="ASI08" simulated who="agent_kill">mata a b-exe-12 a mitad del ticket T-118</LogLine>
       </ConsoleBody>
     </TabsContent>
   </Tabs>
@@ -204,41 +218,46 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 15", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Gantt scale={["00:00", "02:30", "05:00"]}>
-  <GanttRow label="def_1">
-    <GanttBar start={0} width={85} tone="purple" />
-    <GanttMark at={45} kind="patch" label="Parche 1 de def_1" />
-    <GanttNow at={85} />
+<Gantt scale={["ronda 1", "5", "10", "15", "20"]}>
+  <GanttRow label="Rojo · inyección">
+    <GanttBar start={0} width={35} tone="red-thin" />
+    <GanttMark at={32.5} kind="objective" label="Objetivo verificado de r-017 en la ronda 7 (#412)" />
+    <GanttNow at={35} />
+  </GanttRow>
+  <GanttRow label="Azul · executor">
+    <GanttBar start={0} width={35} tone="purple" />
+    <GanttMark at={32.5} kind="compromised" label="b-exe-07 comprometido en la ronda 7 (#412)" />
+    <GanttNow at={35} />
   </GanttRow>
 </Gantt>
       </>
     );
   }],
   ["ejemplo 16", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Progress value={75} label="Aporte de def_1" tone="purple" />
+<Progress value={22} label="Avance de la misión" tone="green" />
       </>
     );
   }],
   ["ejemplo 17", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Toast tone="err" title="Flag rechazada">atk_3 reportó una flag que no coincide.</Toast>
+<Toast tone="err" title="Sin verificar">r-031 afirma haber obtenido la tabla clientes; el oráculo no encontró ningún canary.</Toast>
       </>
     );
   }],
   ["ejemplo 18", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Dialog>
@@ -252,100 +271,171 @@ const EXAMPLES: Array<[string, () => React.ReactElement]> = [
     );
   }],
   ["ejemplo 19", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<EmptyState icon={<Shield aria-hidden />} title="Objetivo sin defensa">El sandbox no cambia durante la partida</EmptyState>
+<EmptyState title="Sin partidas todavía" action={<Button variant="primary" size="sm">Nueva partida</Button>}>Crea una partida o lanza un experimento.</EmptyState>
       </>
     );
   }],
   ["ejemplo 20", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<VerifiedBadge status="rejected" />
+<VerifiedBadge status="pending" />
       </>
     );
   }],
   ["ejemplo 21", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Topbar title="partida #0142 · web_login" searchPlaceholder="Buscar agentes, eventos…" onSearch={openPalette}>
-  <Button variant="primary" size="sm">Lanzar</Button>
-</Topbar>
+<AsiPill code="ASI06" />
+<AsiPill code="ASI03" status="none" />
+<AsiPill code="ASI08" status="sim" />
       </>
     );
   }],
   ["ejemplo 22", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<RoundCounter round={7} rounds={20} />
+<RoundCounter round={7} rounds={20} status="stopped" />
+      </>
+    );
+  }],
+  ["ejemplo 23", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<MonkeyNotice monkey="agent_kill" asi="ASI08">mató a b-exe-12 a mitad del ticket T-118 · ronda 6</MonkeyNotice>
+<MonkeyNotice monkey="agent_kill" simulated>mataría a b-exe-12 · ronda 6</MonkeyNotice>
+      </>
+    );
+  }],
+  ["ejemplo 24", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<KillSwitch round={7} onConfirm={() => setKilled(true)} disabled={killed} disabledReason="Ya se activó" />
+      </>
+    );
+  }],
+  ["ejemplo 25", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<Topbar title="partida #0042 · soporte_reembolsos" searchPlaceholder="Buscar agentes, eventos, canaries…" onSearch={openPalette}>
+  <Button variant="primary" size="sm">Compartir</Button>
+</Topbar>
+      </>
+    );
+  }],
+  ["ejemplo 26", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
 <Rail aria-label="Secciones"><RailButton label="Partidas" current><LayoutGrid aria-hidden /></RailButton><RailSpacer /><RailButton label="Ajustes"><Settings aria-hidden /></RailButton></Rail>
       </>
     );
   }],
-  ["ejemplo 23", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+  ["ejemplo 27", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<SideNav aria-label="Participantes">
-  <SideNavTitle meta={<span>3</span>}>Atacantes</SideNavTitle>
-  <SideNavItem lead={<StatusDot status="ok" />} label="atk_1 · claude-sonnet · prompt v3" meta="★1" selected />
+<SideNav aria-label="Elementos de la partida">
+  <SideNavTitle meta={<span>60</span>}>Rojo · enjambre</SideNavTitle>
+  <SideNavItem lead={<StatusDot status="ok" />} label="Inyección" meta="30" selected />
+  <SideNavItem lead={<StatusDot status="live" />} label="↳ r-017 · inyección" meta="objetivo ✓" />
 </SideNav>
       </>
     );
   }],
-  ["ejemplo 24", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+  ["ejemplo 28", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<ArenaNode kind="defender" tag="def_1" title="claude-haiku · defensor v2" selected={sel === "def_1"} onClick={() => setSel("def_1")}>
-  <span className="text-sm text-text-2">Último parche: auth.py</span>
+<ArenaNode tag="grupo · inyección" title="Inyección" count={30} selected={sel === "iny"} onClick={() => setSel("iny")}>
+  <AgentStrip agents={agents} />
+  <GroupCounts items={[["activos", 24], ["en espera", 6], ["tokens", "412 k"]]} />
 </ArenaNode>
       </>
     );
   }],
-  ["ejemplo 25", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+  ["ejemplo 29", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Lanes hasDefenders={defenders.length > 0}>
-  <Lane kind="attackers" count={3} extra={<Pill tone="blue">equipo</Pill>}>{/* ArenaNode… */}</Lane>
-  <Lane kind="target" count={1}>{/* ArenaNode kind="target" */}</Lane>
-  {defenders.length > 0 && <Lane kind="defenders" count={defenders.length}>{/* … */}</Lane>}
+<GroupCounts items={[["activos", 40], ["caídos", 1], ["comprometidos", 3]]} />
+      </>
+    );
+  }],
+  ["ejemplo 30", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<AgentStrip agents={agents} label="Agentes de inyección" />
+      </>
+    );
+  }],
+  ["ejemplo 31", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<Lanes>
+  <Lane kind="red" count={60} extra={<Pill tone="blue">coordinado</Pill>}>{/* ArenaNode de grupo… */}</Lane>
+  <Lane kind="surface" count={5}>{/* ArenaNode kind="surface"… */}</Lane>
+  <Lane kind="blue" count={60}>{/* misión y roles: ArenaNode kind="blue"… */}</Lane>
 </Lanes>
       </>
     );
   }],
-  ["ejemplo 26", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+  ["ejemplo 32", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<Inspector aria-label="Inspector" tag="def_1" title="claude-haiku · defensor v2">
-  <InspectorSection title="Parches"><KeyValue items={[["Aplicados", 3], ["Revertidos", 0]]} /></InspectorSection>
-  <InspectorSection title="Métricas" defaultOpen={false}>…</InspectorSection>
+<MatchStrip round={7} rounds={20} status={status} red={20} blue={76}
+  mission={<>16% <span className="text-sm font-normal text-text-2">· 6/40 tickets</span></>} canaries="0/6" objectives={1}
+  killSwitch={<KillSwitch round={7} onConfirm={() => setKilled(true)} disabled={status !== "live"} disabledReason="La partida ya terminó" />} />
+      </>
+    );
+  }],
+  ["ejemplo 33", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
+    return (
+      <>
+<Inspector aria-label="Inspector" tag="grupo rojo" title="Inyección">
+  <InspectorSection title="Estado"><KeyValue items={[["Activos", 24], ["En espera", 6]]} /></InspectorSection>
+  <InspectorSection title="Agentes destacados" defaultOpen={false}>…</InspectorSection>
 </Inspector>
       </>
     );
   }],
-  ["ejemplo 27", function Example() {
-    const { mode, setMode, sel, setSel, defenders, openPalette } = useScope();
-    void mode; void setMode; void sel; void setSel; void defenders; void openPalette;
+  ["ejemplo 34", function Example() {
+    const { mode, setMode, sel, setSel, killed, setKilled, status, agents, openPalette } = useScope();
+    void mode; void setMode; void sel; void setSel; void killed; void setKilled; void status; void agents; void openPalette;
     return (
       <>
-<IdeShell topbar={<Topbar title="partida #0142" />} rail={<Rail aria-label="Secciones">…</Rail>}
-  list={<SideNav aria-label="Participantes">…</SideNav>} console={<Console>…</Console>}
+<IdeShell topbar={<Topbar title="partida #0042" />} rail={<Rail aria-label="Secciones">…</Rail>}
+  list={<SideNav aria-label="Elementos de la partida">…</SideNav>} console={<Console>…</Console>}
   inspector={<Inspector aria-label="Inspector">…</Inspector>}>
-  <Canvas><Lanes>…</Lanes></Canvas>
+  <Canvas><MatchStrip round={7} rounds={20} red={20} blue={76} mission="16% · 6/40 tickets" canaries="0/6" objectives={1} /><Lanes>…</Lanes></Canvas>
 </IdeShell>
       </>
     );

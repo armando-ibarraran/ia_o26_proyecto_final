@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** .btn — use `buttonVariants` on an <a> when the action is a link. */
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 border border-transparent rounded-ctl font-sans font-medium leading-none whitespace-nowrap no-underline cursor-pointer [&_svg]:size-3.5 [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-70 max-md:min-h-11",
+  "inline-flex items-center justify-center gap-1.5 border border-transparent rounded-ctl font-sans font-medium leading-none whitespace-nowrap no-underline cursor-pointer [&_svg]:size-3.5 [&_svg]:shrink-0 disabled:cursor-not-allowed disabled:opacity-70 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:filter-none max-md:min-h-11",
   {
     variants: {
       variant: {

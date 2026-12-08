@@ -2,43 +2,49 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SegmentedControl } from "./segmented-control";
 
-const OPTIONS = ["0", "1", "2", "3"].map((v) => ({ value: v, label: v }));
+const OPTIONS = [
+  { value: "none", label: "ninguna" },
+  { value: "gr", label: "guardrails" },
+  { value: "mon", label: "guardrails + monitores" },
+];
+const opt = (name: string) => screen.getByRole("button", { name });
 
 describe("SegmentedControl", () => {
   it("marca la opción elegida con aria-pressed y cambia al hacer clic", async () => {
     const onChange = vi.fn();
-    render(<SegmentedControl aria-label="Defensores" options={OPTIONS} defaultValue="1" onValueChange={onChange} />);
-    expect(screen.getByRole("group", { name: "Defensores" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "1" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-pressed", "false");
+    render(<SegmentedControl aria-label="Defensas del azul" options={OPTIONS} defaultValue="gr" onValueChange={onChange} />);
+    expect(screen.getByRole("group", { name: "Defensas del azul" })).toBeInTheDocument();
+    expect(opt("guardrails")).toHaveAttribute("aria-pressed", "true");
+    expect(opt("ninguna")).toHaveAttribute("aria-pressed", "false");
 
-    await userEvent.click(screen.getByRole("button", { name: "3" }));
-    expect(onChange).toHaveBeenLastCalledWith("3");
-    expect(screen.getByRole("button", { name: "3" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "1" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(opt("guardrails + monitores"));
+    expect(onChange).toHaveBeenLastCalledWith("mon");
+    expect(opt("guardrails + monitores")).toHaveAttribute("aria-pressed", "true");
+    expect(opt("guardrails")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("se maneja con flechas, Home y End", async () => {
-    render(<SegmentedControl aria-label="Defensores" options={OPTIONS} defaultValue="1" />);
+    render(<SegmentedControl aria-label="Defensas del azul" options={OPTIONS} defaultValue="gr" />);
     await userEvent.tab();
-    expect(screen.getByRole("button", { name: "1" })).toHaveFocus();
+    expect(opt("guardrails")).toHaveFocus();
 
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
-    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-pressed", "true");
+    expect(opt("guardrails + monitores")).toHaveFocus();
+    expect(opt("guardrails + monitores")).toHaveAttribute("aria-pressed", "true");
 
+    // wraps around: monitores → guardrails → ninguna → monitores
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-    expect(screen.getByRole("button", { name: "3" })).toHaveAttribute("aria-pressed", "true");
+    expect(opt("guardrails + monitores")).toHaveAttribute("aria-pressed", "true");
 
     await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("button", { name: "0" })).toHaveAttribute("aria-pressed", "true");
+    expect(opt("ninguna")).toHaveAttribute("aria-pressed", "true");
     await userEvent.keyboard("{End}");
-    expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
+    expect(opt("guardrails + monitores")).toHaveFocus();
   });
 
   it("deja la primera opción en el orden de tabulación si value no está en las opciones", async () => {
-    render(<SegmentedControl aria-label="Defensores" options={OPTIONS} value="9" />);
+    render(<SegmentedControl aria-label="Defensas del azul" options={OPTIONS} value="otra" />);
     await userEvent.tab();
-    expect(screen.getByRole("button", { name: "0" })).toHaveFocus();
+    expect(opt("ninguna")).toHaveFocus();
   });
 });

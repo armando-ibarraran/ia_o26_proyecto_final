@@ -1,6 +1,6 @@
 // tokens.css must match the reference mockup exactly, and components may only use tokens.
 import tokensCss from "./tokens.css?raw";
-import mockupHtml from "../../docs/referencia/propuesta_a_ide.html?raw";
+import mockupHtml from "../../docs/referencia/propuesta_a2_arena_rondas.html?raw";
 
 type TokenMap = Record<string, string>;
 
@@ -58,7 +58,7 @@ describe("@theme de Tailwind", () => {
 
   it("mapea todos los colores de la maqueta", () => {
     expect(colors.map(([n]) => n).sort()).toEqual(
-      Object.keys(mock.light).filter((n) => !["font", "mono", "shadow", "r", "r-lg"].includes(n)).sort(),
+      Object.keys(mock.light).filter((n) => !["font", "mono", "shadow", "shadow-sm", "r", "r-lg"].includes(n)).sort(),
     );
   });
 
@@ -69,6 +69,7 @@ describe("@theme de Tailwind", () => {
   // Non-color @theme tokens that come from a mockup token: theme name → mockup token.
   const THEME_TO_MOCKUP: Array<[string, string]> = [
     ["shadow-card", "shadow"],
+    ["shadow-node", "shadow-sm"],
     ["radius-ctl", "r"],
     ["radius-lg", "r-lg"],
     ["font-sans", "font"],

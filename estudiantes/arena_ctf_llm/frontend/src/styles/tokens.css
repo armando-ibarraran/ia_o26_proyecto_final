@@ -3,7 +3,7 @@
 /* =====================================================================
    Tokens: the only source of colors, type, spacing and radii.
    The three blocks below copy the reference mockup
-   (docs/referencia/propuesta_a_ide.html) name by name and value by value;
+   (docs/referencia/propuesta_a2_arena_rondas.html) name by name and value by value;
    src/styles/tokens.test.ts fails if they drift apart.
    ===================================================================== */
 :root{
@@ -22,6 +22,7 @@
   --table-head:#e7f4ee;
   --scrim:rgba(17,20,24,.38);
   --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 16px rgba(16,24,40,.08);
+  --shadow-sm:0 1px 2px rgba(16,24,40,.06);
   --r:4px; --r-lg:6px;
   color-scheme:light;
 }
@@ -40,6 +41,7 @@
     --table-head:#1d2c26;
     --scrim:rgba(0,0,0,.55);
     --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.35);
     color-scheme:dark;
   }
 }
@@ -57,6 +59,7 @@
   --table-head:#1d2c26;
   --scrim:rgba(0,0,0,.55);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
   color-scheme:dark;
 }
 
@@ -128,6 +131,8 @@
   --leading-console: 1.65;
 
   --radius-*: initial;
+  --radius-3xs: 1px;
+  --radius-2xs: 2px;
   --radius-xs: 3px;
   --radius-ctl: var(--r);
   --radius-lg: var(--r-lg);
@@ -136,7 +141,11 @@
 
   --shadow-*: initial;
   --shadow-card: var(--shadow);
-  --shadow-node: 0 1px 2px rgba(0,0,0,.05);
+  --shadow-node: var(--shadow-sm);
+
+  /* Halo behind Gantt marks so they read over the bars (.pa2-mid). */
+  --text-shadow-*: initial;
+  --text-shadow-halo: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface);
 
   /* Fixed measures of the mockup (spacing base stays 4 px). */
   --spacing-rail: 48px;
@@ -152,6 +161,7 @@
   --spacing-page: 1360px;
   --spacing-wrap-cell: 220px;
   --spacing-progress: 60px;
+  --spacing-round: 104px;
 
   /* The mockup uses max-width queries at these widths; Tailwind's `max-*` is
      `width < N`, so each breakpoint is the mockup width + 1 px. */
