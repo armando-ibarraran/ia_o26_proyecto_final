@@ -136,3 +136,7 @@ services:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/salud')"]
       interval: 5s
       retries: 12
+  frontend:
+    build: ./frontend
+    ports: ["${TS_IP:-127.0.0.1}:8080:80"]
+    networks: [ui]

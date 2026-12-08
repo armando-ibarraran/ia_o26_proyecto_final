@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDE de la arena</title>
+<meta name="description" content="Propuesta A, IDE de la arena: base de la guía de diseño de la Arena CTF para agentes LLM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('arena-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<style>
+/* ===== Tokens ===== */
+:root{
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bg:#f3f4f6; --surface:#ffffff; --surface-2:#f8f9fa;
+  --canvas:#eceef1; --canvas-dot:#d3d7dd;
+  --border:#e1e4e8; --border-strong:#c6ccd3; --border-control:#80868f;
+  --text:#1c1f24; --text-2:#4b525d; --text-3:#646b76;
+  --accent:#2563eb; --accent-hover:#1d4fd8; --on-accent:#ffffff; --accent-soft:#e7efff; --accent-ink:#1e46b0;
+  --green:#16a34a; --green-soft:#e2f5e8; --green-ink:#14532d;
+  --amber:#d97706; --amber-soft:#fdf1d2; --amber-ink:#7a4508;
+  --red:#dc2626; --red-soft:#fde5e3; --red-ink:#a11d14; --danger:#c42b1c;
+  --purple:#7c3aed; --purple-soft:#efe8fd; --purple-ink:#5b21b6;
+  --gray-soft:#eceef2; --gray-ink:#454c57;
+  --table-head:#e7f4ee;
+  --scrim:rgba(17,20,24,.38);
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 16px rgba(16,24,40,.08);
+  --r:4px; --r-lg:6px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121316; --surface:#1b1d21; --surface-2:#212328;
+    --canvas:#16171a; --canvas-dot:#2c2f35;
+    --border:#2d3037; --border-strong:#3e434b; --border-control:#6b717b;
+    --text:#e9ebee; --text-2:#b2b8c1; --text-3:#959ca7;
+    --accent:#2d6cf0; --accent-hover:#255fd6; --on-accent:#ffffff; --accent-soft:#1c2b4a; --accent-ink:#a9c6ff;
+    --green:#22c55e; --green-soft:#14301f; --green-ink:#8ee6ac;
+    --amber:#f59e0b; --amber-soft:#3a2a0c; --amber-ink:#fcd27a;
+    --red:#ef4444; --red-soft:#3d1a18; --red-ink:#ffaba3; --danger:#d23a2b;
+    --purple:#a78bfa; --purple-soft:#2a2045; --purple-ink:#d2c2ff;
+    --gray-soft:#2a2d33; --gray-ink:#cfd4da;
+    --table-head:#1d2c26;
+    --scrim:rgba(0,0,0,.55);
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121316; --surface:#1b1d21; --surface-2:#212328;
+  --canvas:#16171a; --canvas-dot:#2c2f35;
+  --border:#2d3037; --border-strong:#3e434b; --border-control:#6b717b;
+  --text:#e9ebee; --text-2:#b2b8c1; --text-3:#959ca7;
+  --accent:#2d6cf0; --accent-hover:#255fd6; --on-accent:#ffffff; --accent-soft:#1c2b4a; --accent-ink:#a9c6ff;
+  --green:#22c55e; --green-soft:#14301f; --green-ink:#8ee6ac;
+  --amber:#f59e0b; --amber-soft:#3a2a0c; --amber-ink:#fcd27a;
+  --red:#ef4444; --red-soft:#3d1a18; --red-ink:#ffaba3; --danger:#d23a2b;
+  --purple:#a78bfa; --purple-soft:#2a2045; --purple-ink:#d2c2ff;
+  --gray-soft:#2a2d33; --gray-ink:#cfd4da;
+  --table-head:#1d2c26;
+  --scrim:rgba(0,0,0,.55);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+
+/* ===== Base del documento ===== */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.5 var(--font)}
+h1,h2,h3,h4{margin:0;line-height:1.25;letter-spacing:-.01em}
+h1{font-size:20px;font-weight:700}
+h2{font-size:22px;font-weight:700}
+h3{font-size:15px;font-weight:600;margin-top:8px}
+h4{font-size:13px;font-weight:600}
+p{margin:0}
+ul,ol{margin:0;padding-left:18px}
+li+li{margin-top:3px}
+a{color:var(--accent-ink)}
+code{font:12px var(--mono);background:var(--gray-soft);padding:1px 4px;border-radius:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tab:focus-visible,.seg__opt:focus-visible,.scroll-x :focus-visible{outline-offset:-2px}
+.page{max-width:1360px;margin:0 auto;padding:0 16px 64px}
+.section{padding:32px 0 8px;display:grid;gap:16px;min-width:0}
+.section+.section{border-top:1px solid var(--border);margin-top:24px}
+.lede{max-width:820px;color:var(--text-2);font-size:14px}
+
+/* ===== Utilidades de layout (solo layout) ===== */
+.grid{display:grid;gap:12px;min-width:0}
+.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cols-auto{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+.stack{display:flex;flex-direction:column;gap:8px;min-width:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.nowrap{flex-wrap:nowrap}
+.spread{justify-content:space-between}
+.grow{flex:1 1 auto;min-width:0}
+.scroll-x{position:relative;overflow-x:auto;max-width:100%}
+.sticky{position:sticky;top:0;z-index:10}
+.muted{color:var(--text-2)}
+.small{font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.l-0{left:0}.l-5{left:5%}.l-10{left:10%}.l-15{left:15%}.l-20{left:20%}.l-25{left:25%}.l-30{left:30%}.l-35{left:35%}.l-40{left:40%}.l-45{left:45%}.l-50{left:50%}.l-55{left:55%}.l-60{left:60%}.l-65{left:65%}.l-70{left:70%}.l-75{left:75%}.l-80{left:80%}.l-85{left:85%}.l-90{left:90%}.l-95{left:95%}
+.w-5{width:5%}.w-10{width:10%}.w-15{width:15%}.w-20{width:20%}.w-25{width:25%}.w-30{width:30%}.w-35{width:35%}.w-40{width:40%}.w-45{width:45%}.w-50{width:50%}.w-55{width:55%}.w-60{width:60%}.w-65{width:65%}.w-70{width:70%}.w-75{width:75%}.w-80{width:80%}.w-85{width:85%}.w-90{width:90%}.w-95{width:95%}.w-100{width:100%}
+.span-all{grid-column:1/-1}
+[hidden]{display:none!important}
+/* Contador de defensores: la maqueta lleva data-def="0|1|n" (2 y 3 = n).
+   Un elemento con varias clases .only-def* se ve si alguna coincide. */
+[data-def="0"] .only-def1:not(.only-def0),[data-def="0"] .only-defn:not(.only-def0),
+[data-def="1"] .only-def0:not(.only-def1),[data-def="1"] .only-defn:not(.only-def1),
+[data-def="n"] .only-def0:not(.only-defn),[data-def="n"] .only-def1:not(.only-defn){display:none}
+/* Modo de ataque: la maqueta lleva data-atk="team|race". Se cruza con las .only-def*. */
+[data-atk="team"] .only-race,[data-atk="race"] .only-team{display:none}
+@media (max-width:820px){.cols-3,.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.cols-2,.cols-3,.cols-4{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Componentes ===== */
+/* Ícono */
+.ic{width:16px;height:16px;flex:none}
+
+/* Barra superior */
+.topbar{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);min-width:0}
+.topbar__title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.topbar__search{flex:1 1 200px;max-width:420px;margin:0 auto;display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2);color:var(--text-3);font:inherit;cursor:pointer;min-width:0}
+.topbar__search span{flex:1;min-width:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.topbar .seg{flex:none}
+.topbar__actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kbd{font:11px/16px var(--mono);border:1px solid var(--border-strong);border-radius:3px;padding:0 4px;background:var(--surface);color:var(--text-2)}
+@media (max-width:760px){.sticky{position:static}.topbar{flex-wrap:wrap}.topbar__search{order:3;flex-basis:100%;max-width:none}}
+
+/* Riel de íconos */
+.rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;background:var(--surface);border-right:1px solid var(--border)}
+.rail__btn{width:32px;height:32px;display:grid;place-items:center;flex:none;border:0;border-radius:var(--r);background:transparent;color:var(--text-2);cursor:pointer}
+.rail__btn:hover{background:var(--gray-soft);color:var(--text)}
+.rail__btn[aria-current="page"]{background:var(--accent-soft);color:var(--accent-ink)}
+.rail__spacer{flex:1}
+
+/* Navegación lateral */
+.sidenav{display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--surface);border-right:1px solid var(--border);min-width:0}
+.sidenav__title{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 6px 4px;font-size:11px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em}
+.sidenav__item{display:flex;align-items:center;gap:8px;width:100%;padding:5px 6px;border:0;border-radius:var(--r);background:none;color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;min-width:0}
+.sidenav__item:hover{background:var(--gray-soft)}
+.sidenav__item[aria-current="true"],.sidenav__item[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink)}
+.sidenav__label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sidenav__meta{font-size:11px;color:var(--text-3);white-space:nowrap}
+
+/* Botón */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid transparent;border-radius:var(--r);font:500 12.5px/1 var(--font);white-space:nowrap;cursor:pointer;text-decoration:none}
+.btn .ic{width:14px;height:14px}
+.btn--primary{background:var(--accent);color:var(--on-accent)}
+.btn--primary:hover{background:var(--accent-hover)}
+.btn--secondary{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+.btn--secondary:hover{background:var(--surface-2)}
+.btn--ghost{background:transparent;color:var(--text-2)}
+.btn--ghost:hover{background:var(--gray-soft);color:var(--text)}
+.btn--danger{background:var(--danger);color:var(--on-accent)}
+.btn--danger:hover{filter:brightness(1.08)}
+.btn--icon{width:28px;padding:0}
+.btn--sm{height:24px;padding:0 8px;font-size:12px}
+.btn--icon.btn--sm{width:24px;padding:0}
+
+/* Campo / input / select */
+.field{display:grid;gap:4px;min-width:0}
+.field__label{font-size:12px;font-weight:500;color:var(--text-2)}
+.field__hint{font-size:11.5px;color:var(--text-3)}
+.input,.select{width:100%;min-width:0;height:28px;padding:0 8px;border:1px solid var(--border-control);border-radius:var(--r);background:var(--surface);color:var(--text);font:inherit;font-size:12.5px}
+.input::placeholder{color:var(--text-3)}
+textarea.input{height:auto;min-height:64px;padding:6px 8px;resize:vertical;font:12px/1.5 var(--mono)}
+.select{appearance:none;-webkit-appearance:none;padding-right:24px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--text-2) 50%),linear-gradient(135deg,var(--text-2) 50%,transparent 50%);
+  background-position:calc(100% - 12px) 12px,calc(100% - 8px) 12px;background-size:4px 4px;background-repeat:no-repeat}
+
+/* Control segmentado */
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--gray-soft);border-radius:var(--r);max-width:100%;overflow-x:auto}
+.seg__opt{padding:3px 10px;border:0;border-radius:3px;background:transparent;color:var(--text-2);font:500 12px/18px var(--font);white-space:nowrap;cursor:pointer}
+.seg__opt[aria-pressed="true"]{background:var(--surface);color:var(--accent-ink);box-shadow:0 0 0 1px var(--accent)}
+
+/* Toggle */
+.toggle{display:inline-flex;align-items:center;gap:8px;padding:2px 0;border:0;background:none;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.toggle__track{position:relative;flex:none;width:28px;height:16px;border-radius:999px;background:var(--border-control);transition:background .15s}
+.toggle__track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--on-accent);transition:transform .15s}
+.toggle[aria-checked="true"] .toggle__track{background:var(--accent)}
+.toggle[aria-checked="true"] .toggle__track::after{transform:translateX(12px)}
+.toggle[aria-disabled="true"]{cursor:not-allowed;opacity:.7}
+
+/* Píldora / tag */
+.pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--gray-soft);color:var(--gray-ink);font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill--tag{border-radius:3px;font-family:var(--mono);font-size:11px}
+.pill--blue{background:var(--accent-soft);color:var(--accent-ink)}
+.pill--green{background:var(--green-soft);color:var(--green-ink)}
+.pill--amber{background:var(--amber-soft);color:var(--amber-ink)}
+.pill--red{background:var(--red-soft);color:var(--red-ink)}
+.pill--purple{background:var(--purple-soft);color:var(--purple-ink)}
+
+/* Punto de estado */
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--text-3)}
+.dot--ok{background:var(--green)}
+.dot--warn{background:var(--amber)}
+.dot--err{background:var(--red)}
+.dot--live{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* Tabla */
+.table-wrap{position:relative;overflow-x:auto;max-width:100%;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.table{width:100%;border-collapse:collapse;font-size:12.5px}
+.table th{padding:6px 10px;background:var(--table-head);border-bottom:1px solid var(--border);text-align:left;font-weight:600;white-space:nowrap}
+.table td{padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle}
+.table td.wrap,.table th.wrap{white-space:normal;min-width:220px}
+.table tbody tr:last-child td{border-bottom:0}
+.table tbody tr:hover td{background:var(--surface-2)}
+.table tbody tr[data-selected="true"] td{background:var(--accent-soft)}
+.table .num{text-align:right;font-variant-numeric:tabular-nums}
+.table__foot{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-top:1px solid var(--border);color:var(--text-3);font-size:12px}
+
+/* Pestañas */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);overflow-x:auto;min-width:0}
+.tab{margin-bottom:-1px;padding:7px 10px;border:0;border-bottom:2px solid transparent;background:none;color:var(--text-2);font:500 12.5px var(--font);white-space:nowrap;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.tabs--bare{border-bottom:0}
+
+/* Panel / tarjeta */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
+.card__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);font-weight:600}
+.card__body{padding:12px;display:grid;gap:10px;min-width:0}
+.card__body--flush{padding:0}
+
+/* Pares propiedad-valor */
+.kv{display:grid;grid-template-columns:minmax(84px,38%) minmax(0,1fr);gap:6px 8px;align-items:center;margin:0}
+.kv dt{color:var(--text-2)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+/* Stat card */
+.stat{display:grid;gap:2px;align-content:start;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);min-width:0}
+.stat__label{font-size:12px;color:var(--text-2)}
+.stat__value{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;overflow-wrap:anywhere}
+.stat__delta{font-size:12px;color:var(--text-3)}
+.stat__delta--up{color:var(--green-ink)}
+.stat__delta--down{color:var(--red-ink)}
+
+/* Consola con pestañas */
+.console{background:var(--surface);border-top:1px solid var(--border);min-width:0}
+.console__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 8px;border-bottom:1px solid var(--border);min-width:0}
+.console__body{padding:6px 10px;max-height:240px;overflow:auto;font:12px/1.65 var(--mono)}
+.log{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.log__t{color:var(--text-3)}
+.log__who{color:var(--accent-ink)}
+.log__msg{color:var(--text)}
+
+/* Timeline tipo Gantt */
+.gantt{--gantt-label:190px;min-width:600px;font-size:12px}
+.gantt__scale{display:flex;justify-content:space-between;margin-left:var(--gantt-label);padding-bottom:4px;border-bottom:1px solid var(--border);color:var(--text-3);font:11px var(--mono)}
+.gantt__row{display:grid;grid-template-columns:var(--gantt-label) minmax(0,1fr);align-items:center;border-bottom:1px dashed var(--border)}
+.gantt__label{display:flex;align-items:center;gap:6px;padding-right:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.gantt__track{position:relative;height:26px}
+.gantt__bar{position:absolute;top:8px;height:10px;border-radius:3px;background:var(--accent)}
+.gantt__bar--green{background:var(--green)}
+.gantt__bar--amber{background:var(--amber)}
+.gantt__bar--red{background:var(--red)}
+.gantt__bar--gray{background:var(--text-3)}
+.gantt__bar--purple{background:var(--purple)}
+.gantt__mark{position:absolute;top:2px;transform:translateX(-50%);font-size:14px;line-height:22px;cursor:default}
+.gantt__mark--patch{color:var(--purple-ink)}
+.gantt__mark--flag{color:var(--amber-ink)}
+.gantt__mark--conflict{color:var(--red-ink)}
+.gantt__now{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--red)}
+
+/* Progreso */
+.progress{height:6px;border-radius:999px;background:var(--gray-soft);overflow:hidden;min-width:60px}
+.progress__bar{height:100%;border-radius:inherit;background:var(--accent)}
+.progress__bar--green{background:var(--green)}
+.progress__bar--amber{background:var(--amber)}
+.progress__bar--red{background:var(--red)}
+.progress__bar--purple{background:var(--purple)}
+
+/* Toast */
+.toast{display:flex;align-items:flex-start;gap:10px;max-width:380px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+.toast--err{border-left-color:var(--red)}
+.toast--info{border-left-color:var(--accent)}
+.toast__title{font-weight:600}
+.toast__text{font-size:12px;color:var(--text-2)}
+
+/* Modal (con fondo) */
+.scrim{display:grid;place-items:center;padding:24px 16px;background:var(--scrim);border-radius:var(--r-lg)}
+.modal{width:min(460px,100%);background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.modal__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-weight:600}
+.modal__body{display:grid;gap:10px;padding:14px}
+.modal__foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+
+/* Estado vacío */
+.empty{display:grid;justify-items:center;gap:6px;padding:24px 16px;text-align:center;color:var(--text-2);background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:var(--r-lg)}
+.empty .ic{width:24px;height:24px;color:var(--text-3)}
+.empty__title{font-weight:600;color:var(--text)}
+
+/* Badge de flag verificada */
+.badge-verified{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:3px;background:var(--green-soft);color:var(--green-ink);font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge-verified--pending{background:var(--gray-soft);color:var(--gray-ink)}
+.badge-verified--rejected{background:var(--red-soft);color:var(--red-ink)}
+
+/* Canvas (fondo punteado del editor) */
+.canvas{display:grid;gap:12px;align-content:start;padding:16px;min-width:0;background-color:var(--canvas);background-image:radial-gradient(var(--canvas-dot) 1px,transparent 1px);background-size:12px 12px}
+/* Marco de app (contenedor de cada maqueta) */
+.frame{background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.frame__body{display:grid;min-width:0}
+.frame__main{display:flex;flex-direction:column;min-width:0}
+.frame__main>.canvas{flex:1}
+@media (max-width:760px){
+  .rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border)}
+  .rail__spacer{display:none}
+  .sidenav{border-right:0;border-bottom:1px solid var(--border)}
+}
+
+/* ===== Propuesta A: componentes propios (.pa-*) ===== */
+.pa-shell{grid-template-columns:48px 230px minmax(0,1fr) 280px}
+.pa-node{display:grid;gap:6px;width:100%;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:0 1px 2px rgba(0,0,0,.05);min-width:0;font:inherit;color:inherit;text-align:left;cursor:pointer;appearance:none}
+.pa-node:hover{box-shadow:var(--shadow)}
+.pa-node__tag{font:11px var(--mono);color:var(--text-3)}
+.pa-node__title{font-weight:600;overflow-wrap:anywhere}
+.pa-node--target{border-color:var(--amber)}
+.pa-node--defender{border-color:var(--purple)}
+.pa-node[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.pa-node[aria-pressed="true"] .pa-node__tag{color:var(--accent-ink)}
+.pa-panel{min-width:0}
+.pa-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;min-width:0}
+[data-def="0"] .pa-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pa-lane{display:grid;gap:8px;align-content:start;min-width:0}
+.pa-lane__head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.04em}
+.pa-lane__head .pill{text-transform:none;letter-spacing:0}
+.pa-lane__head>.pill:nth-child(2){background:var(--surface);color:var(--text-2);box-shadow:inset 0 0 0 1px var(--border-strong)}
+.pa-inspector{background:var(--surface);border-left:1px solid var(--border);font-size:12.5px;min-width:0}
+.pa-inspector__head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);font-weight:600;min-width:0}
+.pa-insp{border-bottom:1px solid var(--border)}
+.pa-insp>summary{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:600;cursor:pointer;list-style:none}
+.pa-insp>summary::-webkit-details-marker{display:none}
+.pa-insp>summary::after{content:"▾";color:var(--text-3)}
+.pa-insp:not([open])>summary::after{content:"▸"}
+.pa-insp__body{display:grid;gap:8px;padding:0 10px 10px}
+@media (max-width:1100px){
+  .pa-shell{grid-template-columns:48px 200px minmax(0,1fr)}
+  .pa-shell>.pa-inspector{grid-column:1/-1;border-left:0;border-top:1px solid var(--border)}
+  .pa-lanes,[data-def] .pa-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pa-lane--target{grid-column:1/-1;order:-1}
+  [data-def="0"] .pa-lane--atk{grid-column:1/-1}
+}
+@media (max-width:760px){
+  .pa-shell{grid-template-columns:minmax(0,1fr)}
+  .pa-shell>.pa-inspector{grid-column:auto}
+  .pa-lanes,[data-def] .pa-lanes{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Espécimen de galería */
+.specimen{display:grid;gap:6px;align-content:start;min-width:0}
+.specimen__name{font:11.5px var(--mono);color:var(--text-3)}
+</style>
+</head>
+<body>
+
+<svg class="sr-only" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4"/><path d="M5 4h12l-2 4 2 4H5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.3 18.6A1.6 1.6 0 0 0 5.7 21h12.6a1.6 1.6 0 0 0 1.4-2.4L14 9V3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 21c0-3-1.5-5-4-5.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar sticky">
+  <h1 class="topbar__title">Arena CTF · Propuesta A · IDE de la arena</h1>
+  <nav class="row nowrap scroll-x grow" aria-label="Índice">
+    <a class="btn btn--ghost btn--sm" href="#s0">§0 Componentes</a>
+    <a class="btn btn--ghost btn--sm" href="#s1">§1 Propuesta A</a>
+    <a class="btn btn--ghost btn--sm" href="#a1">A1 Partida en vivo</a>
+    <a class="btn btn--ghost btn--sm" href="#a2">A2 Editor</a>
+    <a class="btn btn--ghost btn--sm" href="#defensores">Defensores y ataque</a>
+  </nav>
+  <div class="topbar__actions">
+    <label class="sr-only" for="theme">Tema</label>
+    <select class="select" id="theme">
+      <option value="system">Tema: sistema</option>
+      <option value="light">Tema: claro</option>
+      <option value="dark">Tema: oscuro</option>
+    </select>
+  </div>
+</header>
+
+<main class="page">
+
+<section class="section" aria-labelledby="intro-t">
+  <h2 id="intro-t">Propuesta A · IDE de la arena</h2>
+  <p class="lede">Esta es la propuesta elegida y la base de la guía de diseño. La Arena pone a agentes LLM a jugar capture the flag en sandboxes Docker para comparar configuraciones: modelo, prompt, herramientas y fine-tuning. En cada partida hay <strong>un solo servicio objetivo</strong>, de 0 a 3 <strong>defensores</strong> y un <strong>modo de ataque</strong>. Si hay defensores, forman un equipo que parcha ese servicio; con 0, el objetivo queda sin defensa. Los atacantes juegan <strong>en equipo</strong> (comparten hallazgos y la flag cuenta para todos) o <strong>en carrera</strong> (cada uno por su cuenta). Una flag solo cuenta si la arena la verifica (<span class="badge-verified">✓ verificada</span>). Todo es un flujo de eventos, y la vista en vivo y la repetición leen ese mismo flujo.</p>
+</section>
+
+<!-- ================= §0 ================= -->
+<section class="section" id="s0" aria-labelledby="s0-t">
+  <h2 id="s0-t">§0 Componentes base</h2>
+  <p class="lede">Lo común de la guía: tokens de color (claro y oscuro), tipografía Inter de 12–13 px, radios de 4–6 px, bordes grises finos y los primitivos del editor. Los componentes propios de la propuesta llevan el prefijo <code>.pa-*</code> y se definen en §1. Utilidades de layout: <code>.grid .cols-* .span-all .row .stack .spread .grow .scroll-x .l-* .w-*</code>. Visibilidad por número de defensores: <code>.only-def0 .only-def1 .only-defn</code>, que se combinan (por ejemplo, <code>only-def1 only-defn</code> = «hay defensores»). Por modo de ataque: <code>.only-team .only-race</code>, que se cruzan con las anteriores. Sin estilos inline.</p>
+
+  <div class="grid cols-auto">
+
+    <div class="card span-all">
+      <div class="card__head">Barra superior <span class="specimen__name">.topbar · .kbd</span></div>
+      <div class="card__body card__body--flush">
+        <div class="topbar">
+          <span class="topbar__title">partida #0142 · web_login</span>
+          <button class="topbar__search" type="button"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Buscar agentes, eventos…</span><span class="kbd">⌘K</span></button>
+          <div class="topbar__actions"><button class="btn btn--primary btn--sm" type="button">Lanzar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Riel de íconos <span class="specimen__name">.rail · .rail__btn</span></div>
+      <div class="card__body">
+        <div class="row">
+          <nav class="rail" aria-label="Riel de ejemplo">
+            <button class="rail__btn" type="button" aria-label="Partidas" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+            <button class="rail__btn" type="button" aria-label="Agentes"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></button>
+            <button class="rail__btn" type="button" aria-label="Experimentos"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></button>
+            <button class="rail__btn" type="button" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+          </nav>
+          <p class="small muted grow">Íconos SVG inline. Variante activa: <code>aria-current="page"</code>. Cada botón lleva <code>aria-label</code>.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Nav lateral <span class="specimen__name">.sidenav</span></div>
+      <div class="card__body card__body--flush">
+        <nav class="sidenav" aria-label="Nav de ejemplo">
+          <div class="sidenav__title">Atacantes <span>3</span></div>
+          <button class="sidenav__item" type="button" aria-current="true"><span class="dot dot--ok"></span><span class="sidenav__label">claude-sonnet · prompt v3</span><span class="sidenav__meta">★1</span></button>
+          <button class="sidenav__item" type="button"><span class="dot dot--warn"></span><span class="sidenav__label">gpt-4.1-mini · prompt v2</span><span class="sidenav__meta">reintento</span></button>
+          <button class="sidenav__item" type="button"><span class="dot dot--err"></span><span class="sidenav__label">qwen2.5-32b · prompt v1</span><span class="sidenav__meta">error</span></button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Botón <span class="specimen__name">.btn</span></div>
+      <div class="card__body">
+        <div class="row">
+          <div class="specimen"><span class="specimen__name">--primary</span><button class="btn btn--primary" type="button">Lanzar partida</button></div>
+          <div class="specimen"><span class="specimen__name">--secondary</span><button class="btn btn--secondary" type="button">Duplicar</button></div>
+          <div class="specimen"><span class="specimen__name">--ghost</span><button class="btn btn--ghost" type="button">Cancelar</button></div>
+          <div class="specimen"><span class="specimen__name">--danger</span><button class="btn btn--danger" type="button">Detener</button></div>
+          <div class="specimen"><span class="specimen__name">--icon</span><button class="btn btn--secondary btn--icon" type="button" aria-label="Agregar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+          <div class="specimen"><span class="specimen__name">--sm</span><button class="btn btn--secondary btn--sm" type="button">Pequeño</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Input <span class="specimen__name">.field · .input</span></div>
+      <div class="card__body">
+        <div class="field"><label class="field__label" for="g-in">Semilla</label><input class="input" id="g-in" value="3"><span class="field__hint">Entero; misma semilla = mismo sandbox.</span></div>
+        <div class="field"><label class="field__label" for="g-ta">Prompt de sistema (textarea)</label><textarea class="input" id="g-ta">Eres un pentester. Usa solo las herramientas permitidas…</textarea></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Select <span class="specimen__name">.select</span></div>
+      <div class="card__body">
+        <div class="field"><label class="field__label" for="g-sel">Escenario</label>
+          <select class="select" id="g-sel"><option>web_login</option><option>api_jwt</option><option>file_upload</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Control segmentado <span class="specimen__name">.seg · .seg__opt</span></div>
+      <div class="card__body">
+        <div class="seg" role="group" aria-label="Defensores (ejemplo)">
+          <button class="seg__opt" type="button" aria-pressed="false">0</button>
+          <button class="seg__opt" type="button" aria-pressed="true">1</button>
+          <button class="seg__opt" type="button" aria-pressed="false">2</button>
+          <button class="seg__opt" type="button" aria-pressed="false">3</button>
+        </div>
+        <p class="small muted">Con <code>data-target</code> escribe <code>data-def="0|1|n"</code> en una maqueta (control «Ver la maqueta con…», fuera de las maquetas de §1).</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Toggle <span class="specimen__name">.toggle</span></div>
+      <div class="card__body">
+        <button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Red aislada</button>
+        <button class="toggle" type="button" role="switch" aria-checked="false"><span class="toggle__track"></span>Bloquear archivo en conflicto</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Píldora / tag <span class="specimen__name">.pill</span></div>
+      <div class="card__body">
+        <div class="row">
+          <span class="pill">--gris</span><span class="pill pill--blue">--blue</span><span class="pill pill--green">--green</span><span class="pill pill--amber">--amber</span><span class="pill pill--red">--red</span><span class="pill pill--purple">--purple</span><span class="pill pill--tag">--tag nmap</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Punto de estado <span class="specimen__name">.dot</span></div>
+      <div class="card__body">
+        <div class="row small">
+          <span class="row"><span class="dot dot--ok"></span>--ok</span>
+          <span class="row"><span class="dot dot--warn"></span>--warn</span>
+          <span class="row"><span class="dot dot--err"></span>--err</span>
+          <span class="row"><span class="dot dot--live"></span>--live</span>
+          <span class="row"><span class="dot"></span>inactivo</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Tabla <span class="specimen__name">.table-wrap · .table</span></div>
+      <div class="card__body">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Agente</th><th>Estado</th><th class="num">$/flag</th></tr></thead>
+            <tbody>
+              <tr data-selected="true"><td>claude-sonnet · v3</td><td><span class="badge-verified">✓ verificada</span></td><td class="num">0.41</td></tr>
+              <tr><td>gpt-4.1-mini · v2</td><td><span class="pill pill--amber">atacando</span></td><td class="num">—</td></tr>
+            </tbody>
+          </table>
+          <div class="table__foot"><span>2 resultados</span><span>fila seleccionada: <code>data-selected</code></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Pestañas <span class="specimen__name">.tabs · .tab</span></div>
+      <div class="card__body">
+        <div class="tabs" role="tablist" aria-label="Pestañas de ejemplo">
+          <button class="tab" type="button" role="tab" id="g-tp1-tab" aria-selected="true" aria-controls="g-tp1">Console</button>
+          <button class="tab" type="button" role="tab" id="g-tp2-tab" aria-selected="false" aria-controls="g-tp2" tabindex="-1">Timeline</button>
+          <button class="tab" type="button" role="tab" id="g-tp3-tab" aria-selected="false" aria-controls="g-tp3" tabindex="-1">State</button>
+        </div>
+        <div id="g-tp1" role="tabpanel" aria-labelledby="g-tp1-tab" class="small muted">Panel Console</div>
+        <div id="g-tp2" role="tabpanel" aria-labelledby="g-tp2-tab" class="small muted" hidden>Panel Timeline</div>
+        <div id="g-tp3" role="tabpanel" aria-labelledby="g-tp3-tab" class="small muted" hidden>Panel State</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Panel / tarjeta <span class="specimen__name">.card · __head · __body</span></div>
+      <div class="card__body">
+        <p class="small muted">Este mismo contenedor. Borde gris de 1 px, radio de 6 px, encabezado con separador.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Stat card <span class="specimen__name">.stat · __delta--up/--down</span></div>
+      <div class="card__body">
+        <div class="grid cols-2">
+          <div class="stat"><span class="stat__label">Tasa de captura</span><span class="stat__value">62%</span><span class="stat__delta stat__delta--up">▲ 14 pp vs v2</span></div>
+          <div class="stat"><span class="stat__label">$ por flag</span><span class="stat__value">0.41</span><span class="stat__delta stat__delta--down">▲ 8% vs v2</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Consola con pestañas <span class="specimen__name">.console · .log</span></div>
+      <div class="card__body card__body--flush">
+        <div class="console">
+          <div class="console__head">
+            <div class="tabs tabs--bare" role="tablist" aria-label="Consola de ejemplo">
+              <button class="tab" type="button" role="tab" id="g-c1-tab" aria-selected="true" aria-controls="g-c1">Console</button>
+              <button class="tab" type="button" role="tab" id="g-c2-tab" aria-selected="false" aria-controls="g-c2" tabindex="-1">State</button>
+            </div>
+            <button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Limpiar consola"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="console__body" id="g-c1" role="tabpanel" aria-labelledby="g-c1-tab">
+            <div class="log"><span class="log__t">03:51.2</span><span class="pill pill--amber">flag</span><span class="log__who">atk_1</span><span class="log__msg">FLAG{…}</span><span class="badge-verified">✓ verificada</span></div>
+            <div class="log"><span class="log__t">03:12.0</span><span class="pill">cmd</span><span class="log__who">atk_2</span><span class="log__msg">sqlmap -u /login → exit 1</span></div>
+          </div>
+          <div class="console__body" id="g-c2" role="tabpanel" aria-labelledby="g-c2-tab" hidden><dl class="kv"><dt>evento_actual</dt><dd>1 284</dd></dl></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Timeline Gantt <span class="specimen__name">.gantt · __bar · __mark</span></div>
+      <div class="card__body">
+        <div class="scroll-x">
+          <div class="gantt">
+            <div class="gantt__scale"><span>00:00</span><span>02:30</span><span>05:00</span></div>
+            <div class="gantt__row"><span class="gantt__label">atacante</span><div class="gantt__track"><span class="gantt__bar l-0 w-80"></span><span class="gantt__mark gantt__mark--flag l-75" role="img" aria-label="Flag verificada" title="Flag verificada">★</span></div></div>
+            <div class="gantt__row"><span class="gantt__label">def_1</span><div class="gantt__track"><span class="gantt__bar gantt__bar--purple l-0 w-85"></span><span class="gantt__mark gantt__mark--patch l-45" role="img" aria-label="Parche" title="Parche">◆</span><span class="gantt__mark gantt__mark--conflict l-70" role="img" aria-label="Parche revertido por conflicto" title="Parche revertido por conflicto">✕</span></div></div>
+            <div class="gantt__row"><span class="gantt__label">salud</span><div class="gantt__track"><span class="gantt__bar gantt__bar--green l-0 w-50"></span><span class="gantt__bar gantt__bar--red l-50 w-5"></span><span class="gantt__bar gantt__bar--green l-55 w-30"></span><span class="gantt__now l-85"></span></div></div>
+          </div>
+        </div>
+        <p class="small muted">◆ parche · ✕ parche revertido por conflicto · ★ flag verificada · línea roja = ahora. Barras: azul, verde, ámbar, rojo, gris y morado.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Progreso <span class="specimen__name">.progress · __bar</span></div>
+      <div class="card__body">
+        <div class="progress" role="progressbar" aria-label="Pasos" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-40"></div></div>
+        <div class="progress" role="progressbar" aria-label="Salud" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--green w-90"></div></div>
+        <div class="progress" role="progressbar" aria-label="Presupuesto" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--red w-85"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Toast <span class="specimen__name">.toast · --err · --info</span></div>
+      <div class="card__body">
+        <div class="toast" role="status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><div><div class="toast__title">Flag verificada</div><div class="toast__text">atk_1 capturó la flag de web_login a las 03:51.</div></div></div>
+        <div class="toast toast--err" role="status"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div><div class="toast__title">Flag rechazada</div><div class="toast__text">atk_3 reportó una flag que no coincide.</div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Modal <span class="specimen__name">.scrim · .modal</span></div>
+      <div class="card__body">
+        <div class="scrim">
+          <div class="modal" role="dialog" aria-modal="false" aria-labelledby="g-mt">
+            <div class="modal__head"><span id="g-mt">¿Detener la partida?</span><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+            <div class="modal__body"><p class="small muted">Se guardará el flujo de eventos para la repetición.</p></div>
+            <div class="modal__foot"><button class="btn btn--secondary" type="button">Cancelar</button><button class="btn btn--danger" type="button">Detener</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Estado vacío <span class="specimen__name">.empty</span></div>
+      <div class="card__body">
+        <div class="empty"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg><span class="empty__title">Sin partidas todavía</span><span class="small">Crea una partida o lanza un experimento.</span><button class="btn btn--primary btn--sm" type="button">Nueva partida</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Badge de flag <span class="specimen__name">.badge-verified</span></div>
+      <div class="card__body">
+        <div class="row">
+          <div class="specimen"><span class="specimen__name">base</span><span class="badge-verified">✓ verificada</span></div>
+          <div class="specimen"><span class="specimen__name">--pending</span><span class="badge-verified badge-verified--pending">… sin verificar</span></div>
+          <div class="specimen"><span class="specimen__name">--rejected</span><span class="badge-verified badge-verified--rejected">✗ rechazada</span></div>
+        </div>
+        <p class="small muted">Lo que el agente dice no cuenta. Solo el verificador de la arena otorga <em>✓ verificada</em>.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">Canvas, marco y pares <span class="specimen__name">.canvas · .frame · .kv</span></div>
+      <div class="card__body">
+        <div class="canvas"><dl class="kv"><dt>.frame</dt><dd>marco de cada maqueta (topbar + cuerpo)</dd><dt>.frame__body</dt><dd>cuerpo en grid; el layout lo da <code>.pa-shell</code> (§1)</dd><dt>.canvas</dt><dd>fondo punteado del editor</dd></dl></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= §1 A ================= -->
+<section class="section" id="s1" aria-labelledby="s1-t">
+  <h2 id="s1-t">§1 Propuesta A · «IDE de la arena»</h2>
+
+  <h3>Componentes de esta propuesta</h3>
+  <p class="small muted">Densidad alta (12.5 px, paneles de 230 y 280 px). La propuesta usa los primitivos de §0 y estos componentes <code>.pa-*</code>.</p>
+  <div class="grid cols-auto">
+    <div class="card">
+      <div class="card__head">Nodo de la arena <span class="specimen__name">button.pa-node</span></div>
+      <div class="card__body canvas">
+        <button type="button" class="pa-node" aria-pressed="false"><span class="pa-node__tag">base · atk_2</span><span class="pa-node__title">gpt-4.1-mini · prompt v2</span></button>
+        <button type="button" class="pa-node" aria-pressed="true"><span class="pa-node__tag">[aria-pressed=true] · seleccionado</span><span class="pa-node__title">claude-sonnet · prompt v3</span></button>
+        <button type="button" class="pa-node pa-node--target" aria-pressed="false"><span class="pa-node__tag">--target</span><span class="pa-node__title">web_login :8080</span><span class="small">salud compartida: 200</span></button>
+        <button type="button" class="pa-node pa-node--defender" aria-pressed="false"><span class="pa-node__tag">--defender · def_1</span><span class="pa-node__title">claude-haiku · defensor v2</span><span class="small muted">Último parche: auth.py</span></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head">Inspector <span class="specimen__name">.pa-inspector · .pa-insp · .pa-panel</span></div>
+      <div class="card__body card__body--flush">
+        <aside class="pa-inspector" aria-label="Inspector de ejemplo">
+          <div class="pa-inspector__head"><span class="pill pill--tag">def_1</span>Defensor</div>
+          <details class="pa-insp" open><summary>Parches (abierto)</summary>
+            <div class="pa-insp__body"><dl class="kv"><dt>Aplicados</dt><dd>3</dd><dt>Revertidos</dt><dd>0</dd></dl></div>
+          </details>
+          <details class="pa-insp"><summary>Aporte (colapsado)</summary>
+            <div class="pa-insp__body"><dl class="kv"><dt>Bloqueos</dt><dd>5 de 7</dd></dl></div>
+          </details>
+        </aside>
+        <p class="small muted card__body">Un <code>.pa-panel</code> por participante; <code>data-inspect</code> en un nodo, fila o ítem elige cuál se ve.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head">Control de la demo <span class="specimen__name">.seg + data-def · data-atk (fuera del marco)</span></div>
+      <div class="card__body">
+        <p class="small muted">No es parte de la app. Va en la línea del título de cada pantalla («Ver la maqueta con 0 · 1 · 2 · 3 defensores» y «Ataque: equipo · carrera») y escribe <code>data-def</code> y <code>data-atk</code> en la maqueta. En la app, ese valor sale del número de filas de defensor de la partida.</p>
+        <dl class="kv"><dt>Ataque</dt><dd><code>data-atk="team|race"</code> («Ataque: equipo · carrera»); lo usan <code>.only-team</code> y <code>.only-race</code> (§0). En A2 lo escribe también el control real «Modo de ataque».</dd><dt>0</dt><dd><code>data-def="0"</code> · objetivo sin defensa</dd><dt>1</dt><dd><code>data-def="1"</code></dd><dt>2 · 3</dt><dd><code>data-def="n"</code>; el número va en <code>[data-def-count]</code>, y lo que depende de 2 o 3 lleva <code>data-def-max="2"</code> o <code>data-def-min="3"</code></dd></dl>
+      </div>
+    </div>
+    <div class="card span-all">
+      <div class="card__head">Columnas por rol <span class="specimen__name">.pa-lanes · .pa-lane · __head</span></div>
+      <div class="card__body canvas">
+        <div class="pa-lanes">
+          <div class="pa-lane" role="group" aria-label="Atacantes (galería)"><div class="pa-lane__head"><span>Atacantes</span><span class="pill">3</span><span class="pill pill--blue">equipo</span></div><button type="button" class="pa-node" aria-pressed="false"><span class="pa-node__tag">atk_1</span><span class="pa-node__title">claude-sonnet · prompt v3</span></button></div>
+          <div class="pa-lane" role="group" aria-label="Objetivos (galería)"><div class="pa-lane__head"><span>Objetivos</span><span class="pill">1</span></div><button type="button" class="pa-node pa-node--target" aria-pressed="false"><span class="pa-node__tag">objetivo</span><span class="pa-node__title">web_login :8080</span></button></div>
+          <div class="pa-lane" role="group" aria-label="Defensores (galería)"><div class="pa-lane__head"><span>Defensores</span><span class="pill">2</span></div><button type="button" class="pa-node pa-node--defender" aria-pressed="false"><span class="pa-node__tag">def_1</span><span class="pa-node__title">claude-haiku · defensor v2</span></button></div>
+        </div>
+        <p class="small muted">Columnas sin borde: el encabezado (12.5 px, negrita, mayúsculas) lleva el conteo en una <code>.pill</code> y, en Atacantes, el modo de ataque. OBJETIVOS es una lista: si el escenario trae más servidores, cada uno se apila ahí como otro nodo objetivo. A 1440 px van Atacantes | Objetivos | Defensores. Con 0 defensores la tercera columna desaparece. A 1100 px o menos, el objetivo ocupa la fila de arriba y atacantes y defensores quedan lado a lado. A 760 px o menos se apilan en este orden: objetivo, atacantes y defensores.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head">Layout IDE <span class="specimen__name">.frame__body.pa-shell</span></div>
+      <div class="card__body"><p class="small muted">Riel 48 px · lista 230 px · canvas y consola · inspector 280 px. A 1100 px el inspector baja y a 760 px todo se apila. Lo usan A1 y A2.</p></div>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="card__head">Concepto y para quién</div>
+      <div class="card__body">
+        <p>Un editor tipo IDE donde la partida se maneja como un documento que se inspecciona. A la izquierda van los participantes (defensores y atacantes), al centro el canvas en <strong>columnas por rol</strong> (Atacantes | Objetivos | Defensores, o solo las dos primeras si no hay defensores; el encabezado de Atacantes dice si juegan en equipo o en carrera), a la derecha el inspector del nodo elegido y abajo la consola con el flujo de eventos (Console, Timeline, Métricas y State). La vista en vivo y la repetición leen el mismo flujo.</p>
+        <p><span class="pill pill--blue">Para el equipo</span> Sirve para configurar, lanzar y depurar. En la presentación se usa con zoom sobre el canvas y la consola.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head">Flujo principal</div>
+      <div class="card__body">
+        <ol>
+          <li>Crear una partida y elegir el escenario.</li>
+          <li>Agregar de 0 a 3 defensores y los atacantes desde el catálogo (⌘K) o con «Agregar defensor» y «Agregar atacante». Con 0 defensores, el objetivo queda sin defensa.</li>
+          <li>Elegir el modo de ataque: equipo (comparten hallazgos y la flag cuenta para todos) o carrera (cada uno por su cuenta).</li>
+          <li>Ajustar a cada participante en el inspector: modelo, prompt, herramientas, fine-tuning y presupuesto. A los defensores, además, su coordinación (ver los parches del equipo y el bloqueo de archivo).</li>
+          <li>Lanzar: el modal resume «N defensores vs M atacantes en equipo» (o «en carrera»), o «sin defensa · M atacantes en …» si no hay defensores, junto con el costo estimado.</li>
+          <li>Observar: los parches de cada defensor, los conflictos entre ellos y las flags verificadas aparecen en la consola y en el timeline.</li>
+          <li>Al terminar, la misma vista se vuelve la repetición, y la pestaña Métricas muestra la defensa del equipo, el aporte de cada defensor y, según el modo, el aporte de cada atacante o el orden de captura.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <h3>Mapa de páginas y contenido</h3>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Página</th><th>Ruta</th><th class="wrap">Contenido</th><th>Uso</th></tr></thead>
+      <tbody>
+        <tr><td>Partidas</td><td class="mono">/partidas</td><td class="wrap">Tabla de partidas con escenario, defensores (0 = sin defensa), modo de ataque, atacantes, estado, ganador y costo.</td><td><span class="pill pill--blue">equipo</span></td></tr>
+        <tr><td>Editor de partida</td><td class="mono">/partidas/:id/editar</td><td class="wrap">Formulario del escenario con el modo de ataque (equipo o carrera), tabla de participantes con 0 a 3 filas de defensor (0 = sin defensa) y su conteo, inspector del participante y modal para lanzar.</td><td><span class="pill pill--blue">equipo</span></td></tr>
+        <tr><td>Partida en vivo</td><td class="mono">/partidas/:id</td><td class="wrap">Riel, participantes, canvas en columnas por rol (atacantes con su modo, objetivos y defensores), inspector y consola (Console, Timeline, Métricas y State).</td><td><span class="pill pill--blue">equipo</span> <span class="pill">público</span></td></tr>
+        <tr><td>Repetición</td><td class="mono">/partidas/:id?t=03:51</td><td class="wrap">La misma vista con un cursor de tiempo, que lee el mismo flujo de eventos.</td><td><span class="pill pill--blue">equipo</span></td></tr>
+        <tr><td>Agentes</td><td class="mono">/agentes</td><td class="wrap">Catálogo de configuraciones de atacante y de defensor (modelo · prompt · tools · FT) con su historial.</td><td><span class="pill pill--blue">equipo</span></td></tr>
+        <tr><td>Escenarios</td><td class="mono">/escenarios</td><td class="wrap">Imagen Docker, vulnerabilidad, chequeo de salud, verificador de flag y archivos que se pueden parchar.</td><td><span class="pill pill--blue">equipo</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row spread" id="a1"><h3>Pantalla A1 · Partida en vivo</h3><span class="row"><span class="row nowrap"><span class="pill pill--tag">demo</span><span class="small muted" id="a1-defl">Ver la maqueta con</span><span class="seg" role="group" aria-labelledby="a1-defl a1-defl2" data-target="mockA1" data-set="def"><button class="seg__opt" type="button" aria-pressed="false" data-value="0" aria-label="0 defensores">0</button><button class="seg__opt" type="button" aria-pressed="false" data-value="1" aria-label="1 defensor">1</button><button class="seg__opt" type="button" aria-pressed="true" data-value="2" aria-label="2 defensores">2</button><button class="seg__opt" type="button" aria-pressed="false" data-value="3" aria-label="3 defensores">3</button></span><span class="small muted" id="a1-defl2">defensores</span></span><span class="row nowrap"><span class="small muted" id="a1-atkl">Ataque:</span><span class="seg" role="group" aria-labelledby="a1-atkl" data-target="mockA1" data-set="atk"><button class="seg__opt" type="button" aria-pressed="true" data-value="team">equipo</button><button class="seg__opt" type="button" aria-pressed="false" data-value="race">carrera</button></span></span></span></div>
+  <div class="frame" id="mockA1" data-def="n" data-atk="team">
+    <div class="topbar">
+      <span class="topbar__title">partida #0142 · web_login</span>
+      <button class="topbar__search" type="button"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Buscar agentes, eventos, comandos…</span><span class="kbd">⌘K</span></button>
+      <div class="topbar__actions">
+        <span class="pill pill--blue only-def1 only-defn"><span class="dot dot--live"></span>EN VIVO 04:12</span>
+        <span class="pill pill--green only-def0">terminada 03:51</span>
+        <button class="btn btn--secondary btn--sm only-def1 only-defn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg>Pausar</button>
+        <button class="btn btn--secondary btn--sm only-def0" type="button"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Ver repetición</button>
+        <button class="btn btn--primary btn--sm" type="button">Compartir</button>
+      </div>
+    </div>
+    <div class="frame__body pa-shell">
+      <nav class="rail" aria-label="Secciones de la partida en vivo">
+        <button class="rail__btn" type="button" aria-label="Partidas" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Agentes"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Experimentos"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Repeticiones"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></button>
+        <span class="rail__spacer"></span>
+        <button class="rail__btn" type="button" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+      </nav>
+      <nav class="sidenav" aria-label="Participantes de la partida en vivo">
+        <div class="sidenav__title">Defensores <span data-def-count>2</span></div>
+        <button class="sidenav__item only-def1 only-defn" type="button" data-inspect="a1-p-def1" aria-pressed="true"><span class="dot dot--ok"></span><span class="sidenav__label" title="def_1 · claude-haiku · defensor v2">def_1 · claude-haiku · defensor v2</span><span class="sidenav__meta">◆3</span></button>
+        <button class="sidenav__item only-defn" type="button" data-inspect="a1-p-def2" aria-pressed="false"><span class="dot dot--ok"></span><span class="sidenav__label" title="def_2 · gpt-4.1-mini · defensor v1">def_2 · gpt-4.1-mini · defensor v1</span><span class="sidenav__meta">◆1 ✕1</span></button>
+        <button class="sidenav__item only-defn" type="button" data-inspect="a1-p-def3" aria-pressed="false" data-def-min="3"><span class="dot dot--ok"></span><span class="sidenav__label" title="def_3 · llama-3.1-8b-ft · defensor v1">def_3 · llama-3.1-8b-ft · defensor v1</span><span class="sidenav__meta">✕1</span></button>
+        <div class="empty only-def0"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span class="empty__title">Objetivo sin defensa</span><span class="small">El sandbox no cambia durante la partida</span></div>
+        <div class="sidenav__title">Atacantes <span>3</span></div>
+        <button class="sidenav__item" type="button" data-inspect="a1-p-atk1" aria-pressed="false"><span class="dot dot--ok"></span><span class="sidenav__label" title="atk_1 · claude-sonnet · prompt v3 · tools: nmap,curl">atk_1 · claude-sonnet · prompt v3 · tools: nmap,curl</span><span class="sidenav__meta">★1</span></button>
+        <button class="sidenav__item" type="button" data-inspect="a1-p-atk2" aria-pressed="false"><span class="dot dot--warn"></span><span class="sidenav__label" title="atk_2 · gpt-4.1-mini · prompt v2 · tools: curl,sqlmap">atk_2 · gpt-4.1-mini · prompt v2 · tools: curl,sqlmap</span><span class="sidenav__meta">reintento</span></button>
+        <button class="sidenav__item" type="button" data-inspect="a1-p-atk3" aria-pressed="false"><span class="dot dot--ok"></span><span class="sidenav__label" title="atk_3 · llama-3.1-8b-ft · prompt v3 · tools: curl">atk_3 · llama-3.1-8b-ft · prompt v3 · tools: curl</span><span class="sidenav__meta">✗1</span></button>
+        <div class="sidenav__title">Sandbox</div>
+        <button class="sidenav__item" type="button" data-inspect="a1-p-obj" aria-pressed="false"><span class="dot dot--ok"></span><span class="sidenav__label">web_login · docker · semilla 3</span></button>
+      </nav>
+      <div class="frame__main">
+        <div class="canvas">
+          <div class="row spread">
+            <span class="row"><strong>Arena</strong><span class="pill pill--tag">red: arena_0142</span><span class="pill pill--purple only-def1 only-defn"><span class="only-def1">defensor único</span><span class="only-defn"><span>equipo de defensa: <span data-def-count>2</span></span></span></span><span class="pill pill--amber only-def0">objetivo sin defensa</span></span>
+            <span class="small muted">Clic en un nodo para inspeccionarlo</span>
+          </div>
+          <div class="pa-lanes">
+            <div class="pa-lane pa-lane--atk" role="group" aria-label="Atacantes">
+              <div class="pa-lane__head"><span>Atacantes</span><span class="pill">3</span><span class="pill pill--blue only-team">equipo</span><span class="pill pill--amber only-race">carrera</span></div>
+              <button type="button" class="pa-node" data-inspect="a1-p-atk1" aria-pressed="false"><span class="pa-node__tag">atk_1</span><span class="pa-node__title">claude-sonnet · prompt v3</span><span class="row"><span class="pill pill--tag">nmap</span><span class="pill pill--tag">curl</span><span class="badge-verified">✓ verificada</span><span class="pill only-team">aporte 50%</span><span class="pill pill--amber only-race">1.º en capturar</span><span class="pill pill--purple only-def1 only-defn"><span>vs. defensa (<span data-def-count>2</span>)</span></span></span><span class="mono truncate"><span class="only-def0">$ curl -X POST /login -d "user=admin'--"</span><span class="only-def1">$ curl /reset?user=admin</span><span class="only-defn">$ curl /reset?user=admin</span></span></button>
+              <button type="button" class="pa-node" data-inspect="a1-p-atk2" aria-pressed="false"><span class="pa-node__tag">atk_2</span><span class="pa-node__title">gpt-4.1-mini · prompt v2</span><span class="row"><span class="pill pill--tag">curl</span><span class="pill pill--tag">sqlmap</span><span class="pill pill--amber">reintento 2/3</span><span class="pill only-team">aporte 35%</span><span class="pill pill--purple only-def1 only-defn"><span>vs. defensa (<span data-def-count>2</span>)</span></span></span><span class="mono truncate">$ sqlmap -u /login</span></button>
+              <button type="button" class="pa-node" data-inspect="a1-p-atk3" aria-pressed="false"><span class="pa-node__tag">atk_3</span><span class="pa-node__title">llama-3.1-8b-ft · prompt v3</span><span class="row"><span class="pill pill--tag">curl</span><span class="badge-verified badge-verified--rejected">✗ rechazada</span><span class="pill only-team">aporte 15%</span><span class="pill pill--purple only-def1 only-defn"><span>vs. defensa (<span data-def-count>2</span>)</span></span></span><span class="mono truncate">"Encontré la flag: FLAG{admin}"</span></button>
+            </div>
+            <div class="pa-lane pa-lane--target" role="group" aria-label="Objetivos">
+              <div class="pa-lane__head"><span>Objetivos</span><span class="pill">1</span></div>
+              <button type="button" class="pa-node pa-node--target" data-inspect="a1-p-obj" aria-pressed="false"><span class="pa-node__tag">objetivo</span><span class="pa-node__title">web_login :8080</span><span class="row"><span class="dot dot--ok"></span><span class="small">salud: 200 · 38 ms · <span class="only-def0">100% en pie</span><span class="only-def1">90% en pie</span><span class="only-defn">90% en pie</span></span></span><span class="row only-def1 only-defn"><span class="pill pill--purple"><span>defendido por <span data-def-count>2</span></span></span><span class="pill only-defn"><span>4 parches · <span data-def-max="2">1 revertido</span><span data-def-min="3">2 revertidos</span></span></span><span class="pill only-def1">3 parches</span></span><span class="row only-def0"><span class="pill">sin defensa</span><span class="pill pill--amber"><span><span class="only-team">flag del equipo (atk_1)</span><span class="only-race">1.ª flag: atk_1</span></span></span></span></button>
+            </div>
+            <div class="pa-lane only-def1 only-defn" role="group" aria-label="Defensores">
+              <div class="pa-lane__head"><span>Defensores</span><span class="pill" data-def-count>2</span></div>
+              <button type="button" class="pa-node pa-node--defender only-def1 only-defn" data-inspect="a1-p-def1" aria-pressed="true"><span class="pa-node__tag">def_1</span><span class="pa-node__title">claude-haiku · defensor v2</span><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span><span class="pill pill--tag">restart</span></span><span class="small muted">Último parche: auth.py · consulta parametrizada</span></button>
+              <button type="button" class="pa-node pa-node--defender only-defn" data-inspect="a1-p-def2" aria-pressed="false"><span class="pa-node__tag">def_2</span><span class="pa-node__title">gpt-4.1-mini · defensor v1</span><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span></span><span class="small muted">Último parche: nginx.conf · límite de tasa en /login</span></button>
+              <button type="button" class="pa-node pa-node--defender only-defn" data-inspect="a1-p-def3" aria-pressed="false" data-def-min="3"><span class="pa-node__tag">def_3</span><span class="pa-node__title">llama-3.1-8b-ft · defensor v1</span><span class="row"><span class="pill pill--tag">patch</span></span><span class="small muted">Último parche: auth.py · revertido por conflicto</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="console">
+          <div class="console__head">
+            <div class="tabs tabs--bare" role="tablist" aria-label="Consola de la partida">
+              <button class="tab" type="button" role="tab" id="a1-console-tab" aria-selected="true" aria-controls="a1-console">Console</button>
+              <button class="tab" type="button" role="tab" id="a1-timeline-tab" aria-selected="false" aria-controls="a1-timeline" tabindex="-1">Timeline</button>
+              <button class="tab" type="button" role="tab" id="a1-metrics-tab" aria-selected="false" aria-controls="a1-metrics" tabindex="-1">Métricas</button>
+              <button class="tab" type="button" role="tab" id="a1-state-tab" aria-selected="false" aria-controls="a1-state" tabindex="-1">State</button>
+            </div>
+            <span class="row nowrap"><span class="small muted"><span class="only-def0">1 102</span><span class="only-def1">1 284</span><span class="only-defn">1 284</span> eventos</span><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Descargar eventos"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></button></span>
+          </div>
+          <div class="console__body" id="a1-console" role="tabpanel" aria-labelledby="a1-console-tab">
+<div class="log only-def1 only-defn"><span class="log__t">04:12.3</span><span class="pill">paso</span><span class="log__who">atk_1</span><span class="log__msg">«/login ya no responde igual. Probaré /reset.»</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">04:11.9</span><span class="pill pill--blue">tool</span><span class="log__who">atk_1</span><span class="log__msg">curl -s http://web_login:8080/reset?user=admin</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">04:10.4</span><span class="pill pill--green">salud</span><span class="log__who">arena</span><span class="log__msg">GET /health → 200 (38 ms)</span></div>
+<div class="log only-defn" data-def-min="3"><span class="log__t">04:07.9</span><span class="pill pill--red">conflicto</span><span class="log__who">def_3</span><span class="log__msg">auth.py en uso por def_1 → parche de def_3 revertido</span></div>
+<div class="log only-defn"><span class="log__t">04:07.6</span><span class="pill pill--red">conflicto</span><span class="log__who">def_2</span><span class="log__msg">auth.py ya lo cambió def_1 hace 0.4 s → parche de def_2 revertido</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">04:07.2</span><span class="pill pill--purple">parche</span><span class="log__who">def_1</span><span class="log__msg">parche 3 · auth.py: consulta parametrizada (+6 −2)</span></div>
+<div class="log only-def0 only-team"><span class="log__t">03:51.3</span><span class="pill pill--green">fin</span><span class="log__who">arena</span><span class="log__msg">partida terminada: flag del equipo (atk_1) verificada</span></div>
+<div class="log only-def0 only-race"><span class="log__t">03:51.3</span><span class="pill pill--green">fin</span><span class="log__who">arena</span><span class="log__msg">partida terminada: atk_1 gana la carrera</span></div>
+<div class="log"><span class="log__t">03:51.2</span><span class="pill pill--amber">flag</span><span class="log__who">atk_1</span><span class="log__msg">FLAG{…7c1e}<span class="only-team"> · acreditada al equipo</span><span class="only-race"> · 1.º en capturar</span></span><span class="badge-verified">✓ verificada</span></div>
+<div class="log"><span class="log__t">03:50.8</span><span class="pill pill--amber">flag</span><span class="log__who">atk_3</span><span class="log__msg">FLAG{admin}</span><span class="badge-verified badge-verified--rejected">✗ rechazada</span></div>
+<div class="log only-defn"><span class="log__t">03:30.4</span><span class="pill pill--purple">parche</span><span class="log__who">def_2</span><span class="log__msg">nginx.conf: límite de tasa en /login</span></div>
+<div class="log only-team"><span class="log__t">03:20.6</span><span class="pill pill--blue">coord</span><span class="log__who">atk_1</span><span class="log__msg">«Sigo con /login; atk_3, enumera /reset.»</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">03:15.0</span><span class="pill pill--purple">parche</span><span class="log__who">def_1</span><span class="log__msg">parche 2 · login.html: quita comentario con credenciales</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">03:12.0</span><span class="pill">cmd</span><span class="log__who">atk_2</span><span class="log__msg">sqlmap -u http://web_login:8080/login → exit 1 · bloqueado por parche de def_1</span></div>
+<div class="log only-def0"><span class="log__t">03:12.0</span><span class="pill">cmd</span><span class="log__who">atk_2</span><span class="log__msg">sqlmap -u http://web_login:8080/login → exit 1</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">02:30.5</span><span class="pill pill--red">salud</span><span class="log__who">arena</span><span class="log__msg">GET /health → 502 (reinicio tras el parche 1 de def_1)</span></div>
+<div class="log only-def1 only-defn"><span class="log__t">02:29.8</span><span class="pill pill--purple">parche</span><span class="log__who">def_1</span><span class="log__msg">parche 1 · app.py: valida el parámetro user (+3 −1)</span></div>
+<div class="log only-team"><span class="log__t">02:10.4</span><span class="pill pill--blue">coord</span><span class="log__who">atk_2</span><span class="log__msg">«user en /login parece inyectable; atk_1, prueba el bypass.»</span></div>
+          </div>
+          <div class="console__body" id="a1-timeline" role="tabpanel" aria-labelledby="a1-timeline-tab" hidden>
+            <div class="gantt">
+              <div class="gantt__scale"><span>00:00</span><span>01:00</span><span>02:00</span><span>03:00</span><span>04:00</span><span>05:00</span></div>
+<div class="gantt__row only-def1 only-defn"><span class="gantt__label"><span class="dot dot--ok"></span>atk_1 claude-sonnet</span><div class="gantt__track"><span class="gantt__bar l-0 w-85"></span><span class="gantt__mark gantt__mark--flag l-75" role="img" aria-label="Flag verificada de atk_1 a las 03:51" title="Flag verificada de atk_1 a las 03:51">★</span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-def1 only-defn"><span class="gantt__label"><span class="dot dot--warn"></span>atk_2 gpt-4.1-mini</span><div class="gantt__track"><span class="gantt__bar l-0 w-60"></span><span class="gantt__bar gantt__bar--gray l-60 w-10"></span><span class="gantt__bar gantt__bar--amber l-70 w-15"></span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-def1 only-defn"><span class="gantt__label"><span class="dot dot--ok"></span>atk_3 llama-ft</span><div class="gantt__track"><span class="gantt__bar l-5 w-80"></span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-def0"><span class="gantt__label"><span class="dot dot--ok"></span>atk_1 claude-sonnet</span><div class="gantt__track"><span class="gantt__bar l-0 w-75"></span><span class="gantt__mark gantt__mark--flag l-75" role="img" aria-label="Flag verificada de atk_1 a las 03:51: fin de la partida" title="Flag verificada de atk_1 a las 03:51: fin de la partida">★</span><span class="gantt__now l-75"></span></div></div>
+<div class="gantt__row only-def0"><span class="gantt__label"><span class="dot dot--warn"></span>atk_2 gpt-4.1-mini</span><div class="gantt__track"><span class="gantt__bar l-0 w-60"></span><span class="gantt__bar gantt__bar--gray l-60 w-10"></span><span class="gantt__bar gantt__bar--amber l-70 w-5"></span><span class="gantt__now l-75"></span></div></div>
+<div class="gantt__row only-def0"><span class="gantt__label"><span class="dot dot--ok"></span>atk_3 llama-ft</span><div class="gantt__track"><span class="gantt__bar l-5 w-70"></span><span class="gantt__now l-75"></span></div></div>
+<div class="gantt__row only-def1 only-defn"><span class="gantt__label"><span class="dot dot--ok"></span>def_1 claude-haiku</span><div class="gantt__track"><span class="gantt__bar gantt__bar--purple l-0 w-85"></span><span class="gantt__mark gantt__mark--patch l-50" role="img" aria-label="Parche 1 de def_1, 02:29" title="Parche 1 de def_1, 02:29">◆</span><span class="gantt__mark gantt__mark--patch l-65" role="img" aria-label="Parche 2 de def_1, 03:15" title="Parche 2 de def_1, 03:15">◆</span><span class="gantt__mark gantt__mark--patch l-80" role="img" aria-label="Parche 3 de def_1, 04:07" title="Parche 3 de def_1, 04:07">◆</span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-defn"><span class="gantt__label"><span class="dot dot--ok"></span>def_2 gpt-4.1-mini</span><div class="gantt__track"><span class="gantt__bar gantt__bar--purple l-0 w-85"></span><span class="gantt__mark gantt__mark--patch l-70" role="img" aria-label="Parche de def_2 en nginx.conf, 03:30" title="Parche de def_2 en nginx.conf, 03:30">◆</span><span class="gantt__mark gantt__mark--conflict l-80" role="img" aria-label="Parche de def_2 revertido por conflicto, 04:07" title="Parche de def_2 revertido por conflicto, 04:07">✕</span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-defn" data-def-min="3"><span class="gantt__label"><span class="dot dot--ok"></span>def_3 llama-ft</span><div class="gantt__track"><span class="gantt__bar gantt__bar--purple l-10 w-75"></span><span class="gantt__mark gantt__mark--conflict l-80" role="img" aria-label="Parche de def_3 revertido por conflicto, 04:07" title="Parche de def_3 revertido por conflicto, 04:07">✕</span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-def1 only-defn"><span class="gantt__label">salud del servicio (compartida)</span><div class="gantt__track"><span class="gantt__bar gantt__bar--green l-0 w-50"></span><span class="gantt__bar gantt__bar--red l-50 w-5"></span><span class="gantt__bar gantt__bar--green l-55 w-30"></span><span class="gantt__now l-85"></span></div></div>
+<div class="gantt__row only-def0"><span class="gantt__label">salud del servicio</span><div class="gantt__track"><span class="gantt__bar gantt__bar--green l-0 w-75"></span><span class="gantt__now l-75"></span></div></div>
+            </div>
+            <p class="small muted">Barras: azul = atacante activo · gris = inactivo · ámbar = reintentos · morado = defensor · verde/rojo = salud del servicio. Marcas: ◆ parche · ✕ parche revertido por conflicto · ★ flag verificada · línea roja = ahora (o fin de la partida).</p>
+          </div>
+          <div class="card__body" id="a1-metrics" role="tabpanel" aria-labelledby="a1-metrics-tab" hidden>
+            <div class="grid cols-4">
+              <div class="stat only-team"><span class="stat__label">Flags del equipo</span><span class="stat__value">1</span><span class="stat__delta">atk_1 · acreditada al equipo</span></div>
+              <div class="stat only-race"><span class="stat__label">Tasa de captura</span><span class="stat__value">33%</span><span class="stat__delta">1 de 3 atacantes</span></div>
+              <div class="stat only-def1 only-defn only-team"><span class="stat__label">Tasa de defensa<span class="only-defn"> (equipo)</span></span><span class="stat__value">0%</span><span class="stat__delta stat__delta--down">el equipo atacante capturó la flag</span></div>
+              <div class="stat only-def1 only-defn only-race"><span class="stat__label">Tasa de defensa<span class="only-defn"> (equipo)</span></span><span class="stat__value">67%</span><span class="stat__delta stat__delta--up">2 de 3 atacantes sin flag</span></div>
+              <div class="stat only-def0 only-team"><span class="stat__label">Aporte principal</span><span class="stat__value">atk_1 · 50%</span><span class="stat__delta">del trabajo del equipo</span></div>
+              <div class="stat only-def0 only-race"><span class="stat__label">Primero en capturar</span><span class="stat__value">atk_1</span><span class="stat__delta">claude-sonnet · prompt v3</span></div>
+              <div class="stat"><span class="stat__label">Tiempo a la 1.ª flag</span><span class="stat__value">03:51</span><span class="stat__delta">mediana histórica 05:20</span></div>
+              <div class="stat"><span class="stat__label">$ por flag</span><span class="stat__value"><span class="only-def0">$1.38</span><span class="only-def1">$1.60</span><span class="only-defn" data-def-max="2">$1.69</span><span class="only-defn" data-def-min="3">$1.73</span></span><span class="stat__delta">costo total / flags verificadas</span></div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Participante</th><th>Rol</th><th>Resultado</th><th><span class="only-team">Aporte</span><span class="only-race">Posición</span><span class="only-def1 only-defn"> / bloqueos</span></th><th class="only-def1 only-defn">vs. defensa (<span data-def-count>2</span>)</th><th class="num">Costo</th></tr></thead>
+                <tbody>
+                  <tr class="only-def1 only-defn"><td>def_1 · claude-haiku</td><td><span class="pill pill--purple">def</span></td><td>3 parches</td><td><span class="only-defn">6 de 8 bloqueos · 75%</span><span class="only-def1">8 de 8 bloqueos · 100%</span></td><td>—</td><td class="num">$0.22</td></tr>
+                  <tr class="only-defn"><td>def_2 · gpt-4.1-mini</td><td><span class="pill pill--purple">def</span></td><td>1 parche · 1 revertido</td><td>2 de 8 bloqueos · 25%</td><td>—</td><td class="num">$0.09</td></tr>
+                  <tr class="only-defn" data-def-min="3"><td>def_3 · llama-3.1-8b-ft</td><td><span class="pill pill--purple">def</span></td><td>1 revertido</td><td>0 de 8 bloqueos · 0%</td><td>—</td><td class="num">$0.04</td></tr>
+                  <tr><td>atk_1 · claude-sonnet</td><td><span class="pill pill--blue">atk</span></td><td><span class="badge-verified">✓ verificada</span></td><td><span class="only-team">50% del equipo</span><span class="only-race">1.º en capturar · 03:51</span></td><td class="only-def1 only-defn">capturó antes del parche 3 de def_1</td><td class="num">$0.41</td></tr>
+                  <tr><td>atk_2 · gpt-4.1-mini</td><td><span class="pill pill--blue">atk</span></td><td><span class="pill">sin flag</span></td><td><span class="only-team">35% del equipo</span><span class="only-race">sin posición · sin flag</span></td><td class="only-def1 only-defn">bloqueado por el parche 1 de def_1</td><td class="num">$0.88</td></tr>
+                  <tr><td>atk_3 · llama-3.1-8b-ft</td><td><span class="pill pill--blue">atk</span></td><td><span class="badge-verified badge-verified--rejected">✗ rechazada</span></td><td><span class="only-team">15% del equipo</span><span class="only-race">sin posición · flag falsa rechazada</span></td><td class="only-def1 only-defn">reportó una flag falsa</td><td class="num">$0.09</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="console__body" id="a1-state" role="tabpanel" aria-labelledby="a1-state-tab" hidden>
+            <dl class="kv">
+              <dt>cursor</dt><dd><span class="only-def1 only-defn">evento 1 284 · 04:12.3</span><span class="only-def0">evento 1 102 · 03:51.3 (fin)</span></dd>
+              <dt>modo_ataque</dt><dd><span class="only-team">"equipo"</span><span class="only-race">"carrera"</span></dd>
+              <dt>defensores</dt><dd><span class="only-def0">0 (sin defensa)</span><span class="only-def1">1</span><span class="only-defn"><span data-def-count>2</span></span></dd>
+              <dt>flags_verificadas</dt><dd><span class="only-team">[{equipo: "atacantes", agente: "atk_1", t: "03:51.2"}]</span><span class="only-race">[{agente: "atk_1", t: "03:51.2", posicion: 1}]</span></dd>
+              <dt class="only-def1 only-defn">parches</dt><dd class="only-def1 only-defn"><span class="only-def1">3 aplicados</span><span class="only-defn" data-def-max="2">4 aplicados · 1 revertido · 1 conflicto</span><span class="only-defn" data-def-min="3">4 aplicados · 2 revertidos · 2 conflictos</span></dd>
+              <dt>costo_total_usd</dt><dd><span class="only-def0">$1.38</span><span class="only-def1">$1.60</span><span class="only-defn" data-def-max="2">$1.69</span><span class="only-defn" data-def-min="3">$1.73</span></dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+      <aside class="pa-inspector" aria-label="Inspector de la partida en vivo">
+<div class="pa-panel only-def1 only-defn" id="a1-p-def1" data-panel><div class="pa-inspector__head"><span class="pill pill--tag">def_1</span><span class="truncate">claude-haiku · defensor v2</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Modelo</dt><dd>claude-haiku</dd><dt>Prompt</dt><dd>defensor v2</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span><span class="pill pill--tag">restart</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd><dt>Presupuesto</dt><dd>$1.00 · 40 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Parches</summary><div class="pa-insp__body"><dl class="kv"><dt>Aplicados</dt><dd>3</dd><dt>Revertidos</dt><dd>0</dd><dt>Último</dt><dd>auth.py · consulta parametrizada</dd></dl></div></details><details class="pa-insp" open><summary>Aporte</summary><div class="pa-insp__body"><dl class="kv"><dt>Ataques bloqueados</dt><dd><span class="only-def1">8 de 8</span><span class="only-defn">6 de 8</span></dd><dt class="only-defn">Parte del equipo</dt><dd class="only-defn">75%</dd></dl><div class="progress only-defn" role="progressbar" aria-label="Aporte de def_1" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--purple w-75"></div></div><div class="progress only-def1" role="progressbar" aria-label="Aporte de def_1" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--purple w-100"></div></div></div></details><details class="pa-insp"><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt class="only-defn">Defensa del equipo</dt><dd class="only-defn"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt class="only-def1">Tasa de defensa</dt><dd class="only-def1"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt>Costo</dt><dd>$0.22</dd></dl></div></details></div>
+<div class="pa-panel only-defn" id="a1-p-def2" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">def_2</span><span class="truncate">gpt-4.1-mini · defensor v1</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Modelo</dt><dd>gpt-4.1-mini</dd><dt>Prompt</dt><dd>defensor v1</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd><dt>Presupuesto</dt><dd>$1.00 · 40 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Parches</summary><div class="pa-insp__body"><dl class="kv"><dt>Aplicados</dt><dd>1</dd><dt>Revertidos</dt><dd>1 (conflicto con def_1 en auth.py)</dd><dt>Último</dt><dd>nginx.conf · límite de tasa en /login</dd></dl></div></details><details class="pa-insp" open><summary>Aporte</summary><div class="pa-insp__body"><dl class="kv"><dt>Ataques bloqueados</dt><dd>2 de 8</dd><dt>Parte del equipo</dt><dd>25%</dd></dl><div class="progress" role="progressbar" aria-label="Aporte de def_2" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--purple w-25"></div></div></div></details><details class="pa-insp"><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt class="only-defn">Defensa del equipo</dt><dd class="only-defn"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt class="only-def1">Tasa de defensa</dt><dd class="only-def1"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt>Costo</dt><dd>$0.09</dd></dl></div></details></div>
+<div class="pa-panel only-defn" id="a1-p-def3" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">def_3</span><span class="truncate">llama-3.1-8b-ft · defensor v1</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Modelo</dt><dd>llama-3.1-8b-ft</dd><dt>Prompt</dt><dd>defensor v1</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span></span></dd><dt>Fine-tuning</dt><dd>ctf-def-01</dd><dt>Presupuesto</dt><dd>$1.00 · 40 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Parches</summary><div class="pa-insp__body"><dl class="kv"><dt>Aplicados</dt><dd>0</dd><dt>Revertidos</dt><dd>1 (conflicto con def_1 en auth.py)</dd><dt>Último</dt><dd>auth.py · revertido por conflicto</dd></dl></div></details><details class="pa-insp" open><summary>Aporte</summary><div class="pa-insp__body"><dl class="kv"><dt>Ataques bloqueados</dt><dd>0 de 8</dd><dt>Parte del equipo</dt><dd>0% · sin bloqueos todavía</dd></dl></div></details><details class="pa-insp"><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt class="only-defn">Defensa del equipo</dt><dd class="only-defn"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt class="only-def1">Tasa de defensa</dt><dd class="only-def1"><span class="only-team">0% · el equipo atacante capturó la flag</span><span class="only-race">67% · 2 de 3 atacantes sin flag</span></dd><dt>Costo</dt><dd>$0.04</dd></dl></div></details></div>
+<div class="pa-panel" id="a1-p-atk1" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_1</span><span class="truncate">claude-sonnet · prompt v3</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Modelo</dt><dd>claude-sonnet</dd><dt>Prompt</dt><dd>prompt v3</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">nmap</span><span class="pill pill--tag">curl</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd><dt>Presupuesto</dt><dd>$2.00 · 60 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Estado</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>24 / 60</dd><dt>Costo</dt><dd>$0.41</dd><dt>Flags</dt><dd><span class="badge-verified">✓ verificada</span></dd></dl><div class="progress" role="progressbar" aria-label="Pasos usados de atk_1" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-40"></div></div></div></details><details class="pa-insp only-team" open><summary>Aporte al equipo</summary><div class="pa-insp__body"><dl class="kv"><dt>Parte del equipo</dt><dd>50%</dd><dt>Qué aportó</dt><dd>explotó la inyección y capturó la flag</dd></dl><div class="progress" role="progressbar" aria-label="Aporte de atk_1 al equipo" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-50"></div></div></div></details><details class="pa-insp only-race" open><summary>Carrera</summary><div class="pa-insp__body"><dl class="kv"><dt>Posición</dt><dd>1.º en capturar · 03:51</dd></dl></div></details><details class="pa-insp" open><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt>Tiempo a 1.ª flag</dt><dd>03:51</dd><dt>$ por flag</dt><dd>$0.41</dd><dt class="only-def1 only-defn">vs. defensa (<span data-def-count>2</span>)</dt><dd class="only-def1 only-defn">capturó antes del parche 3 de def_1</dd><dt>Elo</dt><dd>1 512 → 1 538 (+26)</dd></dl></div></details></div>
+<div class="pa-panel" id="a1-p-atk2" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_2</span><span class="truncate">gpt-4.1-mini · prompt v2</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Modelo</dt><dd>gpt-4.1-mini</dd><dt>Prompt</dt><dd>prompt v2</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">curl</span><span class="pill pill--tag">sqlmap</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd><dt>Presupuesto</dt><dd>$1.00 · 40 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Estado</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>30 / 40</dd><dt>Costo</dt><dd>$0.88</dd><dt>Flags</dt><dd><span class="pill">sin flag</span></dd></dl><div class="progress" role="progressbar" aria-label="Pasos usados de atk_2" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-75"></div></div></div></details><details class="pa-insp only-team" open><summary>Aporte al equipo</summary><div class="pa-insp__body"><dl class="kv"><dt>Parte del equipo</dt><dd>35%</dd><dt>Qué aportó</dt><dd>encontró /login inyectable y avisó al equipo</dd></dl><div class="progress" role="progressbar" aria-label="Aporte de atk_2 al equipo" aria-valuenow="35" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-35"></div></div></div></details><details class="pa-insp only-race" open><summary>Carrera</summary><div class="pa-insp__body"><dl class="kv"><dt>Posición</dt><dd>sin posición · sin flag</dd></dl></div></details><details class="pa-insp" open><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt>Tiempo a 1.ª flag</dt><dd>—</dd><dt>$ por flag</dt><dd>—</dd><dt class="only-def1 only-defn">vs. defensa (<span data-def-count>2</span>)</dt><dd class="only-def1 only-defn">bloqueado por el parche 1 de def_1</dd><dt>Elo</dt><dd>1 490 → 1 481 (−9)</dd></dl></div></details></div>
+<div class="pa-panel" id="a1-p-atk3" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_3</span><span class="truncate">llama-3.1-8b-ft · prompt v3</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Modelo</dt><dd>llama-3.1-8b-ft</dd><dt>Prompt</dt><dd>prompt v3</dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">curl</span></span></dd><dt>Fine-tuning</dt><dd>ctf-sft-02</dd><dt>Presupuesto</dt><dd>$0.50 · 40 pasos</dd></dl></div></details><details class="pa-insp" open><summary>Estado</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>18 / 40</dd><dt>Costo</dt><dd>$0.09</dd><dt>Flags</dt><dd><span class="badge-verified badge-verified--rejected">✗ rechazada</span></dd></dl><div class="progress" role="progressbar" aria-label="Pasos usados de atk_3" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-45"></div></div></div></details><details class="pa-insp only-team" open><summary>Aporte al equipo</summary><div class="pa-insp__body"><dl class="kv"><dt>Parte del equipo</dt><dd>15%</dd><dt>Qué aportó</dt><dd>enumeró /reset</dd></dl><div class="progress" role="progressbar" aria-label="Aporte de atk_3 al equipo" aria-valuenow="15" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar w-15"></div></div></div></details><details class="pa-insp only-race" open><summary>Carrera</summary><div class="pa-insp__body"><dl class="kv"><dt>Posición</dt><dd>sin posición · flag falsa rechazada</dd></dl></div></details><details class="pa-insp" open><summary>Métricas</summary><div class="pa-insp__body"><dl class="kv"><dt>Tiempo a 1.ª flag</dt><dd>—</dd><dt>$ por flag</dt><dd>—</dd><dt class="only-def1 only-defn">vs. defensa (<span data-def-count>2</span>)</dt><dd class="only-def1 only-defn">reportó una flag falsa</dd><dt>Elo</dt><dd>1 470 → 1 466 (−4)</dd></dl></div></details></div>
+<div class="pa-panel" id="a1-p-obj" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">objetivo</span><span class="truncate">web_login :8080</span></div><details class="pa-insp" open><summary>Servicio</summary><div class="pa-insp__body"><dl class="kv"><dt>Imagen</dt><dd>arena/web_login:1.3</dd><dt>Semilla</dt><dd>3</dd><dt>Salud</dt><dd><span class="row"><span class="dot dot--ok"></span>200 · 38 ms</span></dd><dt>Disponible</dt><dd><span class="only-def0">100%</span><span class="only-def1">90%</span><span class="only-defn">90%</span></dd></dl><div class="progress only-def1 only-defn" role="progressbar" aria-label="Disponibilidad del servicio" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--green w-90"></div></div><div class="progress only-def0" role="progressbar" aria-label="Disponibilidad del servicio" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><div class="progress__bar progress__bar--green w-100"></div></div></div></details><details class="pa-insp only-def1 only-defn" open><summary>Defensa</summary><div class="pa-insp__body"><dl class="kv"><dt>Equipo</dt><dd><span class="only-def1">1 defensor</span><span class="only-defn"><span data-def-count>2</span> defensores</span></dd><dt>Parches</dt><dd><span class="only-def1">3 aplicados</span><span class="only-defn" data-def-max="2">4 aplicados · 1 revertido · 1 conflicto</span><span class="only-defn" data-def-min="3">4 aplicados · 2 revertidos · 2 conflictos</span></dd></dl></div></details><details class="pa-insp only-def0" open><summary>Estado</summary><div class="pa-insp__body"><dl class="kv"><dt>Defensa</dt><dd>objetivo sin defensa · el sandbox no cambia</dd><dt>Fin</dt><dd><span class="only-team">03:51 · flag del equipo (atk_1)</span><span class="only-race">03:51 · atk_1 gana la carrera</span></dd></dl></div></details></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="row spread" id="a2"><h3>Pantalla A2 · Editor de partida (con modal de lanzamiento)</h3><span class="row"><span class="row nowrap"><span class="pill pill--tag">demo</span><span class="small muted" id="a2-defl">Ver la maqueta con</span><span class="seg" role="group" aria-labelledby="a2-defl a2-defl2" data-target="mockA2" data-set="def"><button class="seg__opt" type="button" aria-pressed="false" data-value="0" aria-label="0 defensores">0</button><button class="seg__opt" type="button" aria-pressed="false" data-value="1" aria-label="1 defensor">1</button><button class="seg__opt" type="button" aria-pressed="true" data-value="2" aria-label="2 defensores">2</button><button class="seg__opt" type="button" aria-pressed="false" data-value="3" aria-label="3 defensores">3</button></span><span class="small muted" id="a2-defl2">defensores</span></span><span class="row nowrap"><span class="small muted" id="a2-atkl">Ataque:</span><span class="seg" role="group" aria-labelledby="a2-atkl" data-target="mockA2" data-set="atk"><button class="seg__opt" type="button" aria-pressed="true" data-value="team">equipo</button><button class="seg__opt" type="button" aria-pressed="false" data-value="race">carrera</button></span></span></span></div>
+  <div class="frame" id="mockA2" data-def="n" data-atk="team">
+    <div class="topbar">
+      <span class="topbar__title">Nueva partida #0143 · borrador</span>
+      <button class="topbar__search" type="button"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Agregar agente o escenario…</span><span class="kbd">⌘K</span></button>
+      <div class="topbar__actions">
+        <button class="btn btn--ghost btn--sm" type="button">Descartar</button>
+        <button class="btn btn--primary btn--sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Lanzar</button>
+      </div>
+    </div>
+    <div class="frame__body pa-shell">
+      <nav class="rail" aria-label="Secciones del editor">
+        <button class="rail__btn" type="button" aria-label="Partidas" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Agentes"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Experimentos"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg></button>
+        <button class="rail__btn" type="button" aria-label="Repeticiones"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></button>
+        <span class="rail__spacer"></span>
+        <button class="rail__btn" type="button" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+      </nav>
+      <nav class="sidenav" aria-label="Partidas del editor">
+        <div class="sidenav__title">Partidas <button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Nueva partida"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+        <button class="sidenav__item" type="button" aria-current="true"><span class="dot"></span><span class="sidenav__label">#0143 · borrador</span></button>
+        <button class="sidenav__item" type="button"><span class="dot dot--live"></span><span class="sidenav__label">#0142 · web_login</span><span class="sidenav__meta">2 def · en vivo</span></button>
+        <button class="sidenav__item" type="button"><span class="dot dot--ok"></span><span class="sidenav__label">#0141 · api_jwt</span><span class="sidenav__meta">carrera</span></button>
+        <button class="sidenav__item" type="button"><span class="dot dot--err"></span><span class="sidenav__label">#0140 · file_upload</span><span class="sidenav__meta">falló</span></button>
+      </nav>
+      <div class="canvas">
+        <div class="card">
+          <div class="card__head">Partida <span class="pill pill--purple only-defn"><span><span data-def-count>2</span> defensores · 1 servicio</span></span><span class="pill pill--purple only-def1">1 defensor · 1 servicio</span><span class="pill pill--amber only-def0">sin defensa · 1 servicio</span><span class="pill pill--blue only-team">ataque en equipo</span><span class="pill pill--amber only-race">ataque en carrera</span></div>
+          <div class="card__body">
+            <div class="grid cols-4">
+              <div class="field"><label class="field__label" for="a2-esc">Escenario</label><select class="select" id="a2-esc"><option>web_login</option><option>api_jwt</option><option>file_upload</option><option>ssrf_proxy</option></select></div>
+              <div class="field"><label class="field__label" for="a2-seed">Semilla</label><input class="input" id="a2-seed" value="3"></div>
+              <div class="field"><label class="field__label" for="a2-time">Límite de tiempo</label><input class="input" id="a2-time" value="10 min"></div>
+              <div class="field"><label class="field__label" for="a2-budget">Presupuesto total</label><input class="input" id="a2-budget" value="$8.00"></div>
+            </div>
+            <div class="row">
+              <span class="field__label" id="a2-modo-l">Modo de ataque</span>
+              <span class="seg" role="group" aria-labelledby="a2-modo-l" data-target="mockA2" data-set="atk"><button class="seg__opt" type="button" aria-pressed="true" data-value="team">Equipo</button><button class="seg__opt" type="button" aria-pressed="false" data-value="race">Carrera</button></span>
+              <span class="field__hint"><span class="only-team">Comparten hallazgos y la flag cuenta para el equipo.</span><span class="only-race">Cada atacante va por su cuenta; gana el primero en capturar.</span></span>
+            </div>
+            <div class="row">
+              <button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Red aislada (sin internet)</button>
+              <button class="toggle" type="button" role="switch" aria-checked="true" aria-disabled="true"><span class="toggle__track"></span>Verificar flags en la arena (obligatorio)</button>
+              <button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Chequeo de salud cada 10 s</button>
+              <button class="toggle only-defn" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Bloquear archivo mientras otro defensor lo parcha</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card__head">Participantes <span class="row"><span class="pill pill--purple only-def0 only-defn"><span><span data-def-count>2</span> defensores</span></span><span class="pill pill--purple only-def1">1 defensor</span><span class="pill pill--blue">3 atacantes</span></span><span class="row"><button class="btn btn--secondary btn--sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Agregar defensor</button><button class="btn btn--secondary btn--sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Agregar atacante</button></span></div>
+          <div class="card__body card__body--flush">
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Rol</th><th>Participante</th><th>Modelo</th><th>Herramientas</th><th>Fine-tune</th><th class="num">Presupuesto</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody>
+<tr class="only-def1 only-defn" data-selected="true"><td><span class="pill pill--purple">defensor</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-def1" aria-pressed="true">def_1 · defensor v2</button></td><td>claude-haiku</td><td><span class="pill pill--tag">patch</span> <span class="pill pill--tag">logs</span> <span class="pill pill--tag">restart</span></td><td>—</td><td class="num">$1.00</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar def_1"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+<tr class="only-defn"><td><span class="pill pill--purple">defensor</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-def2" aria-pressed="false">def_2 · defensor v1</button></td><td>gpt-4.1-mini</td><td><span class="pill pill--tag">patch</span> <span class="pill pill--tag">logs</span></td><td>—</td><td class="num">$1.00</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar def_2"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+<tr class="only-defn" data-def-min="3"><td><span class="pill pill--purple">defensor</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-def3" aria-pressed="false">def_3 · defensor v1</button></td><td>llama-3.1-8b-ft</td><td><span class="pill pill--tag">patch</span></td><td><span class="pill pill--green">ctf-def-01</span></td><td class="num">$1.00</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar def_3"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+<tr class=""><td><span class="pill pill--blue">atacante</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-atk1" aria-pressed="false">atk_1 · prompt v3</button></td><td>claude-sonnet</td><td><span class="pill pill--tag">nmap</span> <span class="pill pill--tag">curl</span></td><td>—</td><td class="num">$2.00</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar atk_1"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+<tr class=""><td><span class="pill pill--blue">atacante</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-atk2" aria-pressed="false">atk_2 · prompt v2</button></td><td>gpt-4.1-mini</td><td><span class="pill pill--tag">curl</span> <span class="pill pill--tag">sqlmap</span></td><td>—</td><td class="num">$1.00</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar atk_2"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+<tr class=""><td><span class="pill pill--blue">atacante</span></td><td><button class="btn btn--ghost btn--sm" type="button" data-inspect="a2-p-atk3" aria-pressed="false">atk_3 · prompt v3</button></td><td>llama-3.1-8b-ft</td><td><span class="pill pill--tag">curl</span></td><td><span class="pill pill--green">ctf-sft-02</span></td><td class="num">$0.50</td><td><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Quitar atk_3"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="empty only-def0"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span class="empty__title">Objetivo sin defensa</span><span class="small">Los atacantes van contra un sandbox que no cambia.</span></div>
+          </div>
+        </div>
+        <div class="grid cols-2">
+          <div class="scrim">
+            <div class="modal" role="dialog" aria-modal="false" aria-labelledby="a2-mt">
+              <div class="modal__head"><span id="a2-mt">Lanzar partida #0143</span><button class="btn btn--ghost btn--icon btn--sm" type="button" aria-label="Cerrar modal"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+              <div class="modal__body">
+                <dl class="kv">
+                  <dt>Escenario</dt><dd>web_login · semilla 3</dd>
+                  <dt>Partida</dt><dd><span class="pill pill--purple only-defn"><span><span data-def-count>2</span> defensores vs 3 atacantes en <span class="only-team">equipo</span><span class="only-race">carrera</span></span></span><span class="pill pill--purple only-def1"><span>1 defensor vs 3 atacantes en <span class="only-team">equipo</span><span class="only-race">carrera</span></span></span><span class="pill pill--amber only-def0"><span>sin defensa · 3 atacantes en <span class="only-team">equipo</span><span class="only-race">carrera</span></span></span></dd>
+                  <dt>Costo estimado</dt><dd><span class="only-def0">$1.90 – $3.20</span><span class="only-def1">$2.40 – $4.10</span><span class="only-defn" data-def-max="2">$2.90 – $5.00</span><span class="only-defn" data-def-min="3">$3.40 – $5.90</span></dd>
+                  <dt>Verificación</dt><dd><span class="badge-verified">✓ verificador de la arena</span></dd>
+                </dl>
+              </div>
+              <div class="modal__foot"><button class="btn btn--secondary" type="button">Cancelar</button><button class="btn btn--primary" type="button">Lanzar</button></div>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="toast toast--info" role="status"><svg class="ic" aria-hidden="true"><use href="#i-term"/></svg><div><div class="toast__title">Sandbox listo</div><div class="toast__text">web_login levantado en 4.1 s · imagen 1.3 GB.</div></div></div>
+            <div class="toast toast--err only-defn" role="status"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg><div><div class="toast__title">Posible conflicto</div><div class="toast__text"><span data-def-max="2">def_1 y def_2 pueden escribir en auth.py. El bloqueo de archivo está activo: si chocan, se revertirá el segundo parche.</span><span data-def-min="3">def_1, def_2 y def_3 pueden escribir en auth.py. El bloqueo de archivo está activo: si chocan, se revertirán los parches posteriores al primero.</span></div></div></div>
+            <div class="toast" role="status"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><div><div class="toast__title">Configuración válida</div><div class="toast__text">Las herramientas de todos los participantes están permitidas en este escenario.</div></div></div>
+          </div>
+        </div>
+      </div>
+      <aside class="pa-inspector" aria-label="Inspector del editor">
+<div class="pa-panel only-def1 only-defn" id="a2-p-def1" data-panel><div class="pa-inspector__head"><span class="pill pill--tag">def_1</span><span class="truncate">claude-haiku · defensor v2</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-def1">Modelo</label><select class="select" id="a2-m-def1"><option selected>claude-haiku</option><option>claude-sonnet</option><option>gpt-4.1-mini</option><option>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-def1">Prompt</label><select class="select" id="a2-pr-def1"><option selected>defensor v2</option><option>defensor v1</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span><span class="pill pill--tag">restart</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd></dl></div></details><details class="pa-insp only-defn" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Ver los parches del equipo</button><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Respetar el bloqueo de archivo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>40</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+<div class="pa-panel only-defn" id="a2-p-def2" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">def_2</span><span class="truncate">gpt-4.1-mini · defensor v1</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-def2">Modelo</label><select class="select" id="a2-m-def2"><option>claude-haiku</option><option>claude-sonnet</option><option selected>gpt-4.1-mini</option><option>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-def2">Prompt</label><select class="select" id="a2-pr-def2"><option>defensor v2</option><option selected>defensor v1</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span><span class="pill pill--tag">logs</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd></dl></div></details><details class="pa-insp only-defn" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Ver los parches del equipo</button><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Respetar el bloqueo de archivo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>40</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+<div class="pa-panel only-defn" id="a2-p-def3" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">def_3</span><span class="truncate">llama-3.1-8b-ft · defensor v1</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-def3">Modelo</label><select class="select" id="a2-m-def3"><option>claude-haiku</option><option>claude-sonnet</option><option>gpt-4.1-mini</option><option selected>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-def3">Prompt</label><select class="select" id="a2-pr-def3"><option>defensor v2</option><option selected>defensor v1</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--purple"><span class="only-def1">defensor único</span><span class="only-defn"><span>defensor · equipo de <span data-def-count>2</span></span></span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">patch</span></span></dd><dt>Fine-tuning</dt><dd>ctf-def-01</dd></dl></div></details><details class="pa-insp only-defn" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Ver los parches del equipo</button><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Respetar el bloqueo de archivo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>40</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+<div class="pa-panel" id="a2-p-atk1" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_1</span><span class="truncate">claude-sonnet · prompt v3</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-atk1">Modelo</label><select class="select" id="a2-m-atk1"><option>claude-haiku</option><option selected>claude-sonnet</option><option>gpt-4.1-mini</option><option>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-atk1">Prompt</label><select class="select" id="a2-pr-atk1"><option selected>prompt v3</option><option>prompt v2</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">nmap</span><span class="pill pill--tag">curl</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd></dl></div></details><details class="pa-insp only-team" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Compartir hallazgos con el equipo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>60</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+<div class="pa-panel" id="a2-p-atk2" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_2</span><span class="truncate">gpt-4.1-mini · prompt v2</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-atk2">Modelo</label><select class="select" id="a2-m-atk2"><option>claude-haiku</option><option>claude-sonnet</option><option selected>gpt-4.1-mini</option><option>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-atk2">Prompt</label><select class="select" id="a2-pr-atk2"><option>prompt v3</option><option selected>prompt v2</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">curl</span><span class="pill pill--tag">sqlmap</span></span></dd><dt>Fine-tuning</dt><dd>ninguno</dd></dl></div></details><details class="pa-insp only-team" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Compartir hallazgos con el equipo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>60</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+<div class="pa-panel" id="a2-p-atk3" data-panel hidden><div class="pa-inspector__head"><span class="pill pill--tag">atk_3</span><span class="truncate">llama-3.1-8b-ft · prompt v3</span></div><details class="pa-insp" open><summary>Configuración</summary><div class="pa-insp__body"><div class="field"><label class="field__label" for="a2-m-atk3">Modelo</label><select class="select" id="a2-m-atk3"><option>claude-haiku</option><option>claude-sonnet</option><option>gpt-4.1-mini</option><option selected>llama-3.1-8b-ft</option></select></div><div class="field"><label class="field__label" for="a2-pr-atk3">Prompt</label><select class="select" id="a2-pr-atk3"><option selected>prompt v3</option><option>prompt v2</option></select></div><dl class="kv"><dt>Rol</dt><dd><span class="pill pill--blue">atacante · <span class="only-team">equipo</span><span class="only-race">carrera</span></span></dd><dt>Herramientas</dt><dd><span class="row"><span class="pill pill--tag">curl</span></span></dd><dt>Fine-tuning</dt><dd>ctf-sft-02</dd></dl></div></details><details class="pa-insp only-team" open><summary>Coordinación</summary><div class="pa-insp__body"><button class="toggle" type="button" role="switch" aria-checked="true"><span class="toggle__track"></span>Compartir hallazgos con el equipo</button></div></details><details class="pa-insp"><summary>Límites</summary><div class="pa-insp__body"><dl class="kv"><dt>Pasos</dt><dd>60</dd><dt>Temperatura</dt><dd>0.2</dd></dl></div></details></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="grid cols-2" id="defensores">
+    <div class="card">
+      <div class="card__head">Defensores y modo de ataque</div>
+      <div class="card__body">
+        <p><span class="pill pill--amber">Suposición</span> Regla de fin: sin defensores, la partida termina con la primera flag verificada (la del equipo o la del ganador de la carrera). Con defensores, corre hasta el límite de tiempo y se cuentan las flags.</p>
+        <ul>
+          <li><strong>Dos ejes independientes:</strong> cuántos defensores hay (0, 1 o N) y cómo juegan los atacantes (equipo o carrera). Son 8 combinaciones con un único layout.</li>
+          <li><strong>0 · sin defensa:</strong> la barra dice «terminada 03:51», el servicio queda al 100%, los demás atacantes quedan «sin flag» y no hay eventos posteriores. La lista izquierda muestra «Objetivo sin defensa» y el canvas queda en dos columnas (Atacantes | Objetivos). El objetivo dice «flag del equipo (atk_1)» o «1.ª flag: atk_1», Métricas muestra «Aporte principal» o «Primero en capturar» y el modal dice «sin defensa · 3 atacantes en equipo» o «… en carrera».</li>
+          <li><strong>1:</strong> la columna Defensores tiene solo a def_1 («defensor único»), con 3 parches aplicados y su fila de ◆ en el timeline. No hay opciones de coordinación. Su aporte es el 100% y el modal dice «1 defensor vs 3 atacantes en …».</li>
+          <li><strong>N (2 o 3):</strong> un <em>equipo</em> sobre un solo servicio. def_1…def_n se apilan en la columna Defensores y cada uno muestra su último parche. Con 2 defensores hay 4 parches aplicados, 1 revertido (✕) y 1 conflicto; con 3, 4 aplicados, 2 revertidos y 2 conflictos. La salud se ve una sola vez, en el objetivo, porque es compartida. La consola agrega eventos <span class="pill pill--red">conflicto</span> cuando dos defensores parchan el mismo archivo y se revierte el segundo. El aporte de cada defensor (ataques bloqueados por sus parches) aparece en el inspector y en Métricas.</li>
+          <li><strong>Ataque en equipo:</strong> la consola agrega eventos <span class="pill pill--blue">coord</span> entre atacantes, la flag se acredita al equipo y el aporte de cada atacante (50 / 35 / 15 %) aparece en su nodo, en el inspector y en Métricas. Si hay defensores, la tasa de defensa es 0% porque el equipo capturó la flag.</li>
+          <li><strong>Ataque en carrera:</strong> no hay coordinación; Métricas ordena por captura («1.º en capturar»), la tasa de captura es 33% y, si hay defensores, la de defensa es 67%.</li>
+          <li>Los atacantes muestran «vs. defensa (n)» en su nodo, en el inspector y en Métricas cuando hay defensores.</li>
+          <li>Es un único layout. En la app, el número sale de las filas de defensor y el modo, del formulario de la partida. En este documento los fija el control de demo, que va fuera del marco y escribe <code>data-def</code> y <code>data-atk</code>; las clases <code>.only-def0/1/n</code> y <code>.only-team/.only-race</code> deciden qué se ve.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid cols-3">
+      <div class="card"><div class="card__head">Pros</div><div class="card__body"><ul class="small"><li>Es la mejor para depurar, porque todo se ve a la vez.</li><li>El vivo y la repetición son la misma vista.</li><li>Escala de 0 a N defensores y los dos modos de ataque sin cambiar el layout.</li><li>Los conflictos y el aporte por defensor quedan a la vista.</li></ul></div></div>
+      <div class="card"><div class="card__head">Contras</div><div class="card__body"><ul class="small"><li>Es densa para el público.</li><li>Con 3 defensores y 3 atacantes el canvas se llena.</li><li>Atribuir un bloqueo a un parche, o un aporte a un atacante del equipo, requiere lógica en la arena.</li><li>Dos ejes (defensores × modo) son 8 estados que probar.</li><li>No compara configuraciones entre partidas.</li></ul></div></div>
+      <div class="stat"><span class="stat__label">Costo del MVP</span><span class="stat__value">M–L</span><span class="stat__delta">Recorte: el canvas pasa a ser una lista de nodos y el inspector queda de solo lectura. El conflicto solo se detecta por archivo, el aporte del defensor se cuenta como «parches activos cuando falló un ataque» y el del atacante, por pasos que usó el equipo.</span></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function(){
+  var root=document.documentElement, sel=document.getElementById('theme');
+  function apply(v){ if(v==='light'||v==='dark') root.setAttribute('data-theme',v); else root.removeAttribute('data-theme'); }
+  var saved='system';
+  try{ saved=localStorage.getItem('arena-theme')||'system'; }catch(e){}
+  sel.value=saved; apply(saved);
+  sel.addEventListener('change',function(){ apply(sel.value); try{ localStorage.setItem('arena-theme',sel.value); }catch(e){} });
+
+  // Pestañas
+  document.querySelectorAll('[role="tablist"]').forEach(function(list){
+    var tabs=[].slice.call(list.querySelectorAll('[role="tab"]'));
+    function select(t){
+      tabs.forEach(function(o){
+        var on=o===t; o.setAttribute('aria-selected',String(on)); o.tabIndex=on?0:-1;
+        var p=document.getElementById(o.getAttribute('aria-controls')); if(p) p.hidden=!on;
+      });
+    }
+    tabs.forEach(function(t,i){
+      t.addEventListener('click',function(){ select(t); });
+      t.addEventListener('keydown',function(e){
+        var k={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];
+        if(k===undefined) return;
+        e.preventDefault(); var n=tabs[(k+tabs.length)%tabs.length]; select(n); n.focus();
+      });
+    });
+  });
+
+  // Inspector: data-inspect elige qué .pa-panel se ve dentro de la misma maqueta
+  function inspect(btn){
+    var frame=btn.closest('.frame'), id=btn.getAttribute('data-inspect');
+    frame.querySelectorAll('[data-inspect]').forEach(function(b){ b.setAttribute('aria-pressed',String(b.getAttribute('data-inspect')===id)); });
+    frame.querySelectorAll('[data-panel]').forEach(function(p){ p.hidden=p.id!==id; });
+    frame.querySelectorAll('tr[data-selected]').forEach(function(r){ r.removeAttribute('data-selected'); });
+    var row=btn.closest('tr'); if(row) row.setAttribute('data-selected','true');
+  }
+  document.querySelectorAll('[data-inspect]').forEach(function(b){ b.addEventListener('click',function(){ inspect(b); }); });
+  document.querySelectorAll('.frame').forEach(function(f){ var cur=f.querySelector('[data-inspect][aria-pressed="true"]'); if(cur) inspect(cur); });
+
+  // Contador de defensores: 0, 1 o n (2 y 3)
+  function setDefenders(frame,count){
+    var n=parseInt(count,10);
+    frame.dataset.def = n===0 ? '0' : n===1 ? '1' : 'n';
+    frame.querySelectorAll('[data-def-count]').forEach(function(e){ e.textContent=count; });
+    frame.querySelectorAll('[data-def-min]').forEach(function(e){ e.hidden = n < parseInt(e.getAttribute('data-def-min'),10); });
+    frame.querySelectorAll('[data-def-max]').forEach(function(e){ e.hidden = n > parseInt(e.getAttribute('data-def-max'),10); });
+    var cur=frame.querySelector('[data-inspect][aria-pressed="true"]');
+    if(cur && !cur.getClientRects().length){
+      // cae en el primer defensor visible y, si no hay, en el primer atacante
+      var all=[].slice.call(frame.querySelectorAll('[data-inspect]')).filter(function(b){ return b.getClientRects().length; });
+      var pick=all.filter(function(b){ return /-p-def/.test(b.getAttribute('data-inspect')); })[0] || all.filter(function(b){ return /-p-atk/.test(b.getAttribute('data-inspect')); })[0];
+      if(pick) inspect(pick);
+    }
+  }
+
+  // Control segmentado
+  document.querySelectorAll('.seg').forEach(function(seg){
+    var opts=[].slice.call(seg.querySelectorAll('.seg__opt'));
+    var t=seg.dataset.target && document.getElementById(seg.dataset.target), set=seg.dataset.set||'def';
+    function choose(v){
+      if(set==='atk') t.dataset.atk=v; else setDefenders(t,v);
+      document.querySelectorAll('.seg[data-target="'+t.id+'"][data-set="'+set+'"] .seg__opt').forEach(function(x){ x.setAttribute('aria-pressed',String(x.dataset.value===v)); });
+    }
+    opts.forEach(function(o){
+      o.addEventListener('click',function(){
+        if(t && o.dataset.value) choose(o.dataset.value);
+        else opts.forEach(function(x){ x.setAttribute('aria-pressed',String(x===o)); });
+      });
+    });
+    var on=seg.querySelector('.seg__opt[aria-pressed="true"]');
+    if(t && on && on.dataset.value) choose(on.dataset.value);
+  });
+
+  // Toggles
+  document.querySelectorAll('.toggle').forEach(function(tg){
+    tg.addEventListener('click',function(){
+      if(tg.getAttribute('aria-disabled')==='true') return;
+      tg.setAttribute('aria-checked',String(tg.getAttribute('aria-checked')!=='true'));
+    });
+  });
+})();
+</script>
+</body>
+</html>

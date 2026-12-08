@@ -15,3 +15,7 @@ __pycache__/
 partidas/
 .pytest_cache/
 web/public/data/
+
+# Frontend
+node_modules/
+dist/
