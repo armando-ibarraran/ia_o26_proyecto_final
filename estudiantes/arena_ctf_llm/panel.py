@@ -44,8 +44,9 @@ def estado():
                 servicios[nombre] = respuesta.status == 200
         except OSError:
             servicios[nombre] = False
-    return {"servicios": servicios, "modelo": os.getenv("MODELO_NOMBRE", "arena-mock"),
-            "alias": ["red", "blue"], "version_reglas": REGLAS}
+    ad_mode = os.getenv("ARENA_AD_MODE") == "1"
+    return {"servicios": servicios, "modelo": "qwen3:4b x2" if ad_mode else os.getenv("MODELO_NOMBRE", "arena-mock"),
+            "alias": ["red", "blue"], "version_reglas": "ad-2.0" if ad_mode else REGLAS}
 
 
 @app.get("/api/escenarios")
