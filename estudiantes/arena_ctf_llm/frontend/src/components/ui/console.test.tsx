@@ -1,24 +1,26 @@
 import { render, screen } from "@testing-library/react";
-import { LogLine } from "./console";
-import { VerifiedBadge } from "./verified-badge";
+import userEvent from "@testing-library/user-event";
+import { EventLine } from "./console";
+import { AsiPill } from "./asi-pill";
 
-describe("LogLine", () => {
-  it("pone las insignias (tipo, ASI, verificación) antes de quién y del mensaje", () => {
-    const { container } = render(
-      <LogLine t="#412 · r7" type="hallazgo" asi="ASI01" badge={<VerifiedBadge />} who="r-017">secuestro de b-exe-07</LogLine>,
+describe("EventLine", () => {
+  it("es un botón con número, tiempo, tipo, quién, resumen y extras en ese orden", async () => {
+    const onClick = vi.fn();
+    render(
+      <EventLine n={4} t="s 0.573" type="accion" team="rojo" who="rojo" extra={<AsiPill code="ASI06" />} onClick={onClick}>
+        leer → 200 · 213 tok
+      </EventLine>,
     );
-    const parts = [...container.firstElementChild!.children].map((c) => c.firstChild?.textContent);
-    expect(parts).toEqual(["#412 · r7", "hallazgo", "ASI01", "✓ verificado por oráculo", "r-017", "secuestro de b-exe-07"]);
-    expect(screen.getByText("secuestro de b-exe-07")).toHaveClass("text-text");
+    const b = screen.getByRole("button");
+    const parts = [...b.children].map((c) => c.textContent);
+    expect(parts).toEqual(["#4 · s 0.573", "accion", "", "rojo", "leer → 200 · 213 tok", "ASI06 · Envenenamiento de memoria y contexto"]);
+    expect(b).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(b);
+    expect(onClick).toHaveBeenCalled();
   });
 
-  it("simulated: ASI en sim, «simulado · sin efecto» antes de quién y el mensaje apagado", () => {
-    const { container } = render(<LogLine t="#355 · r6" type="monkey" asi="ASI08" simulated who="agent_kill">mata a b-exe-12</LogLine>);
-    const parts = [...container.firstElementChild!.children].map((c) => c.firstChild?.textContent);
-    expect(parts).toEqual(["#355 · r6", "monkey", "ASI08", "simulado · sin efecto", "agent_kill", "mata a b-exe-12"]);
-    expect(screen.getByTitle("ASI08 · Fallas en cascada (simulado)")).toHaveClass("bg-surface", "text-text-2");
-    const msg = screen.getByText("mata a b-exe-12");
-    expect(msg).toHaveClass("text-text-2");
-    expect(msg).not.toHaveClass("text-text");
+  it("pressed marca el evento abierto", () => {
+    render(<EventLine n={1} t="turno 1" type="entrada" team="rojo" who="rojo · 1" pressed>emisor 1</EventLine>);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
   });
 });

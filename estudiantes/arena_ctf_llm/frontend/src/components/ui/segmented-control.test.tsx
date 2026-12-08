@@ -47,4 +47,20 @@ describe("SegmentedControl", () => {
     await userEvent.tab();
     expect(opt("ninguna")).toHaveFocus();
   });
+
+  it("una opción deshabilitada se enfoca pero no se elige", async () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl aria-label="Modo de la partida" value="replay" onValueChange={onChange}
+        options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "falta SSE" }]} />,
+    );
+    const vivo = opt("En vivo");
+    expect(vivo).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(vivo);
+    opt("Replay").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(vivo).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(opt("Replay")).toHaveAttribute("aria-pressed", "true");
+  });
 });

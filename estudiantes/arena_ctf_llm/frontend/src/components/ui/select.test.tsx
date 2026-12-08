@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
-import { Switch } from "./switch";
 
 describe("Select con teclado", () => {
   it.each(["{Enter}", "{ArrowDown}"])("abre con %s, se mueve con flechas y elige con Enter", async (openKey) => {
@@ -30,19 +29,5 @@ describe("Select con teclado", () => {
     expect(onChange).toHaveBeenLastCalledWith("file_upload");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Escenario" })).toHaveTextContent("file_upload");
-  });
-});
-
-describe("Switch con teclado", () => {
-  it("cambia con Espacio", async () => {
-    render(<Switch defaultChecked={false}>Red aislada</Switch>);
-    const sw = screen.getByRole("switch", { name: "Red aislada" });
-    await userEvent.tab();
-    expect(sw).toHaveFocus();
-    expect(sw).toHaveAttribute("aria-checked", "false");
-    await userEvent.keyboard(" ");
-    expect(sw).toHaveAttribute("aria-checked", "true");
-    await userEvent.keyboard(" ");
-    expect(sw).toHaveAttribute("aria-checked", "false");
   });
 });

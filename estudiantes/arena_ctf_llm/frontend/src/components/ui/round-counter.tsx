@@ -1,21 +1,19 @@
 import { cn } from "@/lib/utils";
 import { Progress } from "./progress";
 
-export type MatchStatus = "live" | "done" | "stopped";
-const TONE = { live: "blue", done: "green", stopped: "red" } as const;
-
-/** .pa2-round — «Ronda 7/20» over a thin progress bar. Replaces the clock.
- *  `live` (blue), `done` (green) or `stopped` by the kill-switch (red). */
+/** .pa2-round — «16/16 arriba» over a thin bar: an N/M counter (in 3.0, checker availability).
+ *  The bar is green when value = max and amber otherwise; `label` names the bar. */
 export function RoundCounter({
-  round,
-  rounds,
-  status = "live",
+  value,
+  max,
+  text,
+  label,
   className,
-}: { round: number; rounds: number; status?: MatchStatus; className?: string }) {
+}: { value: number; max: number; text: string; label: string; className?: string }) {
   return (
     <div className={cn("inline-grid gap-1 min-w-round", className)}>
-      <span className="font-semibold tabular-nums whitespace-nowrap">Ronda {round}/{rounds}</span>
-      <Progress value={round} max={rounds} label="Rondas jugadas" tone={TONE[status]} className="h-1 min-w-0" />
+      <span className="font-semibold tabular-nums whitespace-nowrap">{text}</span>
+      <Progress value={value} max={max} label={label} tone={max > 0 && value === max ? "green" : "amber"} className="h-1 min-w-0" />
     </div>
   );
 }

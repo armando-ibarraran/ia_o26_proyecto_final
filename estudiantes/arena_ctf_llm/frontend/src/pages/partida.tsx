@@ -1,0 +1,399 @@
+import * as React from "react";
+import { Download } from "lucide-react";
+import { Canvas } from "@/components/arena/ide-shell";
+import { Inspector, InspectorSection } from "@/components/arena/inspector";
+import { Lane, Lanes } from "@/components/arena/lanes";
+import { MatchStrip, StripItem } from "@/components/arena/match-strip";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Console, ConsoleBody, ConsoleFilters, ConsoleHead, EventLine } from "@/components/ui/console";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Gantt, GanttBar, GanttCursor, GanttMark, GanttRow } from "@/components/ui/gantt";
+import { KeyValue } from "@/components/ui/key-value";
+import { OriginChip } from "@/components/ui/origin-chip";
+import { PageHead } from "@/components/ui/page-head";
+import { Pill } from "@/components/ui/pill";
+import { Player, usePlayback } from "@/components/ui/player";
+import { ChainSeal, SEAL_TEXT, type SealState } from "@/components/ui/seal";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamSquare } from "@/components/ui/team-square";
+import { AsiPill } from "@/components/ui/asi-pill";
+import { ESCENARIOS } from "@/data/escenarios";
+import { partidaConEventos, type Cadena, type Origen } from "@/lib/api";
+import {
+  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, marcadorEn, nf, resumen, type Evento, type Reporte,
+} from "@/lib/eventos";
+import { useApi } from "@/lib/use-api";
+import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
+import { ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
+import { Marco } from "./marco";
+
+type Tab = "repeticion" | "resultado";
+const SELLO: Record<Cadena, SealState> = { integra: "ok", rota: "broken", sin_verificar: "pending" };
+const FALLO_EVENTOS = "El panel no pudo entregar los eventos de esta partida (cadena rota o partida incompleta). Revisa los logs del panel.";
+const LIVE_TXT = "En vivo no disponible: requiere streaming (SSE) — pendiente con backend. Hoy el panel solo responde GET y una partida aparece al escribir su reporte.";
+
+function descargar(id: string, ev: Evento[]) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(ev, null, 2)], { type: "application/json" }));
+  a.download = `${id}-eventos.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+/** Opens «Fidelidad» in the inspector (target of the origin chip). */
+function abrirFidelidad() {
+  const d = document.getElementById("fid")?.closest("details");
+  if (!d) return;
+  d.open = true;
+  d.querySelector("summary")?.focus();
+}
+
+export function Partida({ id, tab }: { id: string; tab: Tab }) {
+  const r = useApi(() => partidaConEventos(id), [id]);
+  if (r.estado !== "ok")
+    return (
+      <Marco titulo={`Arena CTF · ${corto(id)}`}>
+        <Canvas>
+          <Migas id={id} />
+          {r.estado === "cargando" ? <Cargando /> : <ErrorPanel error={r.error} />}
+        </Canvas>
+      </Marco>
+    );
+  const [{ datos: rep, origen, archivo }, { eventos: ev, cadena, fallo }] = r.datos;
+  return <Vista rep={rep} origen={origen} archivo={archivo} ev={ev} cadena={cadena} fallo={fallo} tab={tab} />;
+}
+
+function Migas({ id, rep }: { id: string; rep?: Reporte }) {
+  const fam = rep && familia(rep.escenario);
+  return (
+    <nav aria-label="Migas" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ui min-w-0">
+      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Partidas</Button>
+      <span aria-hidden className="text-text-2">›</span>
+      {fam && (
+        <>
+          <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas", filtro: fam })}>{ESCENARIOS[fam].n}</Button>
+          <span aria-hidden className="text-text-2">›</span>
+        </>
+      )}
+      <span className="font-mono text-sm" aria-current="page">{corto(id)}</span>
+    </nav>
+  );
+}
+
+function Vista({ rep, origen, archivo, ev, cadena, fallo, tab }: {
+  rep: Reporte; origen: Origen; archivo?: string; ev: Evento[] | null; cadena: Cadena; fallo?: boolean; tab: Tab;
+}) {
+  const fam = familia(rep.escenario);
+  const E = ESCENARIOS[fam];
+  const sello = (
+    <ChainSeal state={SELLO[cadena]} hash={rep.hash_final}
+      why={fallo ? FALLO_EVENTOS : cadena === "sin_verificar" && origen === "evidencia" ? "Sin conexión con el panel: la cadena no se pudo verificar (el cliente no la recalcula)." : undefined} />
+  );
+  const cabeza = (
+    <>
+      <Migas id={rep.id} rep={rep} />
+      <PageHead title={`${E.n} · ${corto(rep.id)}`} question={E.que} source="GET /api/partidas/{id} · /eventos" />
+      {origen === "evidencia" && <AvisoRespaldo />}
+    </>
+  );
+  const tabs = (contenido: React.ReactNode) => (
+    <Tabs value={tab} onValueChange={(v) => ir({ pagina: "partida", id: rep.id, tab: v as Tab })} className="grid gap-2 min-w-0">
+      <TabsList aria-label="Vista de la partida">
+        <TabsTrigger value="repeticion">Repetición</TabsTrigger>
+        <TabsTrigger value="resultado">Resultado final</TabsTrigger>
+      </TabsList>
+      <p className="m-0 text-sm text-text-2">{tab === "resultado" ? "Reporte que guardó el árbitro" : "Evento por evento"}</p>
+      <TabsContent value="repeticion" className="grid gap-3 min-w-0">{tab === "repeticion" && contenido}</TabsContent>
+      <TabsContent value="resultado" className="grid gap-3 min-w-0">{tab === "resultado" && contenido}</TabsContent>
+    </Tabs>
+  );
+  const acciones = ev && (
+    <Button size="sm" onClick={() => descargar(rep.id, ev)}><Download aria-hidden />Eventos JSON</Button>
+  );
+  const titulo = `Arena CTF · ${corto(rep.id)}`;
+
+  if (tab === "resultado" || !ev)
+    return (
+      <Marco titulo={titulo} acciones={acciones}>
+        <Canvas>
+          {cabeza}
+          {tabs(
+            tab === "resultado" ? <Resultado rep={rep} ev={ev} sello={sello} cadena={cadena} /> : (
+              <EmptyState title={fallo ? "No se pudieron leer los eventos" : "Sin eventos que repetir"}>
+                {cadena === "rota" ? "La cadena no coincide con el reporte: el panel no entrega los eventos (409)." : fallo ? FALLO_EVENTOS : "Esta partida no tiene eventos."}
+              </EmptyState>
+            ),
+          )}
+        </Canvas>
+      </Marco>
+    );
+  return <Repeticion rep={rep} origen={origen} archivo={archivo} ev={ev} sello={sello} cabeza={cabeza} tabs={tabs} titulo={titulo} acciones={acciones} />;
+}
+
+/* ===== Resultado final ===== */
+const Campo = ({ h, t }: { h: string; t: string }) => (
+  <span>{h} <code className="bg-transparent p-0 font-mono text-2xs text-text-3 wrap-anywhere">{t}</code></span>
+);
+
+function Resultado({ rep, ev, sello, cadena }: { rep: Reporte; ev: Evento[] | null; sello: React.ReactNode; cadena: Cadena }) {
+  const desg = ev ? desgloseTexto(componentesEn(ev, eje(ev).fin, rep.escenario))
+    : rep.desglose ? desgloseTexto({
+      fam: "ad",
+      capturas: { rojo: rep.desglose.rojo.capturas, azul: rep.desglose.azul.capturas },
+      sla: { rojo: rep.desglose.rojo.sla, azul: rep.desglose.azul.sla },
+    })
+    : "—";
+  const items: Array<[React.ReactNode, React.ReactNode]> = [
+    [<Campo h="Partida" t="id" />, <code>{rep.id}</code>],
+    [<Campo h="Escenario" t="escenario" />, rep.escenario],
+    [<Campo h="Reglas" t="version_reglas" />, rep.version_reglas],
+    [<Campo h="Modelo" t="modelo" />, rep.modelo],
+    [<Campo h="Duración" t="duracion_s" />, `${rep.duracion_s} s`],
+    [<Campo h="Tokens" t="tokens" />, `rojo ${nf(rep.tokens.rojo)} · azul ${nf(rep.tokens.azul)}`],
+    [<Campo h="Ganador" t="ganador" />, <Ganador r={rep} />],
+    [<Campo h="Desglose" t="desglose" />, desg],
+  ];
+  if (rep.semilla != null) items.push([<Campo h="Semilla" t="semilla" />, <code>{String(rep.semilla)}</code>]);
+  items.push([<Campo h="Huella final de la cadena" t="hash_final" />, <code>{rep.hash_final}</code>]);
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {sello}
+        <span className="text-sm text-text-2">{SEAL_TEXT[SELLO[cadena]][1]}</span>
+      </div>
+      <Card><CardHeader>Ficha del reporte</CardHeader><CardBody><KeyValue items={items} /></CardBody></Card>
+      <details className="border border-border rounded-lg bg-surface px-3 py-2 min-w-0">
+        <summary className="font-semibold cursor-pointer max-md:min-h-11">JSON crudo</summary>
+        <pre className="m-0 mt-2 px-3 py-2.5 overflow-x-auto bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal">
+          {JSON.stringify(rep, null, 2).replace(/"semilla": "(-?\d+)"/, '"semilla": $1')}
+        </pre>
+      </details>
+    </>
+  );
+}
+
+/* ===== Repetición ===== */
+const Paso = ({ n, children }: { n: string; children: React.ReactNode }) => (
+  <h2 className="m-0 mt-1 text-sm font-semibold text-text-2">{n} {children}</h2>
+);
+const pct = (v: number, max: number) => Math.max(0, Math.min(100, (v / (max || 1)) * 100));
+const campo = (e: Evento) => e as unknown as Record<string, unknown>;
+
+function DetalleEvento({ e, i }: { e: Evento; i: number }) {
+  const items: Array<[React.ReactNode, React.ReactNode]> = [["#", String(i + 1)]];
+  for (const [k, v] of Object.entries(campo(e))) {
+    if (k === "anterior")
+      items.push([k, <code title={String(v)}>{String(v).slice(0, 12)}…<span className="sr-only"> completo: {String(v)}</span></code>]);
+    else if (v !== null && typeof v === "object") items.push([k, <code className="wrap-anywhere">{JSON.stringify(v)}</code>]);
+    else items.push([k, v == null ? "null" : String(v)]);
+  }
+  return <KeyValue items={items} />;
+}
+
+function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acciones }: {
+  rep: Reporte; origen: Origen; archivo?: string; ev: Evento[]; sello: React.ReactNode; cabeza: React.ReactNode;
+  tabs: (c: React.ReactNode) => React.ReactNode; titulo: string; acciones: React.ReactNode;
+}) {
+  const fam = familia(rep.escenario);
+  const E = ESCENARIOS[fam];
+  const { ts, fin: dur, unidad } = React.useMemo(() => eje(ev), [ev]);
+  const pb = usePlayback(dur);
+  const [sel, setSel] = React.useState<number | null>(null);
+  const [detalle, setDetalle] = React.useState<React.ReactNode>(null);
+  const [quien, setQuien] = React.useState("todos");
+  const [tipo, setTipo] = React.useState("todos");
+  const body = React.useRef<HTMLDivElement>(null);
+
+  const T = pb.t + EPS;
+  let last = -1;
+  ts.forEach((t, i) => { if (t <= T) last = i; });
+  const cur = sel != null && ts[sel] <= T ? sel : last;
+  const vis = React.useMemo(() => ev.filter((_, i) => ts[i] <= T), [ev, ts, T]);
+  const terminado = pb.t >= dur - EPS;
+  const puntos = marcadorEn(ev, pb.t, rep.escenario);
+  const desgFinal = desgloseTexto(componentesEn(ev, dur, rep.escenario));
+
+  React.useEffect(() => {
+    setDetalle(null);
+  }, [cur]);
+  React.useEffect(() => {
+    const b = body.current, x = b?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (b && x) b.scrollTop = Math.max(0, x.offsetTop - b.clientHeight / 2);
+  }, [cur, quien, tipo]);
+
+  const irA = (t: number, i?: number) => {
+    pb.seek(t);
+    setSel(i ?? null);
+  };
+  const saltar = (i: number) => irA(ts[i], i);
+  const paso = (d: number) => {
+    const j = cur + d;
+    if (j < 0) return irA(0);
+    saltar(Math.min(j, ev.length - 1));
+  };
+
+  const lado = fam === "ad" ? ladoAD(ev, vis) : fam === "mesa" ? ladoMesa(ev, vis) : ladoRed(vis, fam === "lab", setDetalle);
+  const linea: Linea = React.useMemo(
+    () => (fam === "ad" ? lineaAD(ev, dur) : fam === "mesa" ? lineaMesa(ev, dur) : lineaRed(ev, dur)),
+    [fam, ev, dur],
+  );
+  const escala = linea.unidad === "turno"
+    ? Array.from({ length: linea.max }, (_, k) => `turno ${k + 1}`)
+    : Array.from({ length: 6 }, (_, k) => `${k ? "" : "s "}${Math.round(((linea.max * k) / 5) * 10) / 10}`);
+  const cursorAt = pct(pb.t, linea.max);
+
+  const chip = (
+    <OriginChip real={origen === "panel"} onClick={abrirFidelidad}
+      title={origen === "panel" ? "Datos del panel: ver detalle en Fidelidad" : "Evidencia guardada: ver detalle en Fidelidad"}>
+      {origen === "panel" ? "real" : "evidencia"}
+    </OriginChip>
+  );
+  const modo = (
+    <>
+      <SegmentedControl aria-label="Modo de la partida" value="replay"
+        options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: LIVE_TXT, describedBy: "live-why" }]} />
+      <span id="live-why" className="text-sm text-text-2">Función real, aún no disponible: falta streaming (<Term t="SSE" />)</span>
+    </>
+  );
+
+  // console: events up to t that pass the filters
+  const quienDe = (e: Evento) => (e.agente != null ? `${e.equipo}·${e.agente}` : null);
+  const uniq = (f: (e: Evento) => string | null) => [...new Set(ev.map(f).filter((x): x is string => x != null))];
+  const conAgente = ev.some((e) => e.agente != null);
+  const opQuien = [...uniq((e) => e.equipo), ...uniq(quienDe)];
+  const opTipo = uniq((e) => e.tipo);
+  const pasa = (e: Evento) => (quien === "todos" || quien === e.equipo || quien === quienDe(e)) && (tipo === "todos" || tipo === e.tipo);
+  const lineas = ev.map((e, i) => [e, i] as const).filter(([, i]) => ts[i] <= T).filter(([e]) => pasa(e));
+  const filtro = (label: string, id: string, value: string, set: (v: string) => void, ops: string[]) => (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <Select value={value} onValueChange={set}>
+        <SelectTrigger id={id} width="auto" className="h-6"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="todos">todos</SelectItem>
+          {ops.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </>
+  );
+
+  const consola = (
+    <Console>
+      <ConsoleHead>
+        <h2 className="m-0 px-1 py-2 text-ui font-semibold">④ Todos los eventos ({last + 1 < ev.length ? `${last + 1} de ${ev.length}` : ev.length})</h2>
+        <ConsoleFilters>
+          {filtro(conAgente ? "Quién" : "Equipo", "f-quien", quien, setQuien, opQuien)}
+          {filtro("Tipo", "f-tipo", tipo, setTipo, opTipo)}
+        </ConsoleFilters>
+      </ConsoleHead>
+      <ConsoleBody ref={body} role="region" aria-label="Eventos de la partida" tabIndex={0}>
+        {lineas.length === 0 && (
+          <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : "Sin eventos con estos filtros."}</p>
+        )}
+        {lineas.map(([e, i]) => (
+          <EventLine key={i} n={i + 1} t={e.segundo != null ? `s ${e.segundo.toFixed(3)}` : `turno ${ts[i]}`} type={e.tipo} team={e.equipo}
+            who={e.equipo + (e.agente != null ? ` · ${e.agente}` : "")} pressed={i === cur} onClick={() => saltar(i)}
+            extra={e.tipo === "resultado" ? e.capturas.map((k) => <AsiPill key={k} code={ASI_BANDERA[k]} />) : undefined}>
+            {resumen(e)}
+          </EventLine>
+        ))}
+      </ConsoleBody>
+    </Console>
+  );
+
+  const fidelidad = origen === "panel"
+    ? "Reporte y eventos del panel (GET /api/partidas/{id} y /eventos). El panel recalculó la cadena antes de entregarlos."
+    : `Sin conexión con el panel: reporte y eventos de la evidencia guardada (${archivo}). La cadena no se verificó; el cliente no la recalcula.`;
+  const inspector = (
+    <Inspector aria-label="Inspector" tag="inspector" title={corto(rep.id)}>
+      <InspectorSection title="Evento">
+        {detalle ?? (cur >= 0 ? <DetalleEvento e={ev[cur]} i={cur} /> : <p className="m-0 text-sm text-text-2">Aún no hay eventos: avanza el reproductor.</p>)}
+      </InspectorSection>
+      <InspectorSection title="Reglas" defaultOpen={false}>
+        <KeyValue items={[...reglas(fam, ev, rep), ["Desglose", desgFinal]]} />
+      </InspectorSection>
+      <InspectorSection title="Fidelidad" defaultOpen={false}>
+        <div id="fid" className="grid gap-2">
+          <p className="m-0 text-sm">{fidelidad}</p>
+          {rep.version_reglas === "ad-1.0" && (
+            <p className="m-0 text-sm">Pantalla diseñada para ad-2.0 (acciones HTTP con método y ruta, evento captura aparte). Estos eventos son ad-1.0: leer / capturar / parchear con aceptada; lo que no traen dice «—».</p>
+          )}
+        </div>
+      </InspectorSection>
+    </Inspector>
+  );
+
+  return (
+    <Marco titulo={titulo} acciones={acciones} console={consola} inspector={inspector}>
+      <Canvas>
+        {cabeza}
+        {tabs(
+          <>
+            <Paso n="①">Marcador en este momento</Paso>
+            <MatchStrip end={modo}>
+              <StripItem k="Escenario"><span className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{rep.escenario}</span>{chip}</span></StripItem>
+              <StripItem k="Resultado">{terminado ? <Ganador r={rep} /> : <Pill>en juego</Pill>}</StripItem>
+              <StripItem k="Puntaje">
+                <span className="grid gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2" title={`Desglose: ${desgFinal}`}>
+                    <Marcador p={puntos} />
+                    {!terminado && <Pill tone="amber">parcial</Pill>}
+                  </span>
+                  {terminado && <span className="text-sm font-normal text-text-3 whitespace-normal">{desgFinal}</span>}
+                </span>
+              </StripItem>
+              <StripItem k={<Term t="cadena">Cadena</Term>}>{sello}</StripItem>
+            </MatchStrip>
+            {rep.version_reglas === "ad-1.0" && (
+              <p className="m-0 text-sm text-text-2">Las partidas guardadas son de la versión anterior (notas_attack_defense, ad-1.0).</p>
+            )}
+            <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-text-2">Origen de los datos:</span>
+              <OriginChip real={origen === "panel"}>{origen === "panel" ? "real" : "evidencia"}</OriginChip>
+              <span className="text-text-2">= {origen === "panel" ? "del panel, cadena verificada" : "de evidencia/, sin verificar"}</span>
+            </p>
+            <Paso n="②">Qué hizo cada equipo</Paso>
+            <Lanes>
+              {(["rojo", "azul"] as const).map((t) => (
+                <Lane key={t} team={t} tokens={<>{nf(rep.tokens[t])} <Term t="tok" /></>} role={E[t]}
+                  action={
+                    <Button variant="ghost" size="sm" aria-label={`Ver definición de agente ${t}`} onClick={() => ir({ pagina: "agentes", ancla: `${E.agentes}-${t}` })}>
+                      Ver definición →
+                    </Button>
+                  }>
+                  {lado[t]}
+                </Lane>
+              ))}
+            </Lanes>
+            <Card>
+              <CardHeader>③ Cuándo · {unidad === "turno" ? "turnos" : "segundos"}</CardHeader>
+              <CardBody>
+                <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing} speed={pb.speed} onSeek={(t) => irA(t)}
+                  onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
+                  onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} />
+                <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>
+                  {linea.carriles.map((c) => (
+                    <GanttRow key={c.label} label={<><TeamSquare team={c.team} /><span className="truncate">{c.label}</span></>}>
+                      {(c.spans ?? []).map((s, k) => <GanttBar key={k} start={pct(s.a, linea.max)} width={pct(s.b - s.a, linea.max)} tone={s.tone} />)}
+                      <GanttCursor at={cursorAt} />
+                      {c.marks.map((m) => (
+                        <GanttMark key={m.i} at={pct(m.at, linea.max)} symbol={m.sym} tone={m.tone} label={m.label}
+                          future={ts[m.i] > T} current={m.i === cur} onClick={() => saltar(m.i)} />
+                      ))}
+                    </GanttRow>
+                  ))}
+                </Gantt>
+                <p className="m-0 text-sm text-text-2">{linea.leyenda}</p>
+              </CardBody>
+            </Card>
+          </>,
+        )}
+      </Canvas>
+    </Marco>
+  );
+}

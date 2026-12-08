@@ -1,62 +1,34 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Pill } from "@/components/ui/pill";
+import { TeamSquare } from "@/components/ui/team-square";
 
-/** .pa-lanes — fixed columns: Rojo · enjambre | Superficie | Azul · sistema auditado.
- *  ≤1100 px: Superficie on top, red and blue side by side. ≤760 px: stacked
- *  (Superficie, Rojo, Azul). */
+/** .v3-duo — two columns ROJO | AZUL; stacked at 760 px or less. */
 export function Lanes({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("grid grid-cols-3 gap-4 items-start min-w-0 max-lg:grid-cols-2 max-md:grid-cols-1", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("grid grid-cols-2 gap-4 items-start min-w-0 max-md:grid-cols-1", className)} {...props} />;
 }
 
-export const laneVariants = cva("grid gap-2 content-start min-w-0", {
-  variants: {
-    kind: {
-      red: "",
-      surface: "max-lg:col-span-full max-lg:-order-1 max-md:col-auto",
-      blue: "",
-    },
-  },
-  defaultVariants: { kind: "red" },
-});
+const NAME = { rojo: "Rojo", azul: "Azul" } as const;
 
-const LANE = {
-  red: { title: "Rojo · enjambre", label: "Rojo · enjambre", team: "bg-red" },
-  surface: { title: "Superficie", label: "Superficie de ataque", team: null },
-  blue: { title: "Azul · sistema auditado", label: "Azul · sistema auditado", team: "bg-accent" },
-} as const;
-
-/** .pa-lane — no border; head = team square + uppercase title + count (.pa-lane__count)
- *  (+ extra, e.g. the attack mode). */
+/** .pa-lane — head = team square + uppercase name + tokens pill; then the team's role in one line
+ *  (`role`, with its «Ver definición →» in `action`) and the 2–3 cards of the scenario. */
 export function Lane({
-  kind,
-  count,
-  extra,
-  title,
+  team,
+  tokens,
+  role,
+  action,
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<"div">, "title"> &
-  VariantProps<typeof laneVariants> & {
-    count: React.ReactNode;
-    extra?: React.ReactNode;
-    title?: string;
-  }) {
-  const lane = LANE[kind ?? "red"];
+}: Omit<React.ComponentProps<"div">, "role"> & { team: "rojo" | "azul"; tokens?: React.ReactNode; role?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div role="group" aria-label={title ?? lane.label} {...props} className={cn(laneVariants({ kind }), className)}>
+    <div role="group" aria-label={NAME[team]} {...props} className={cn("grid gap-2 content-start min-w-0", className)}>
       <div className="flex flex-wrap items-center gap-1.5 text-ui font-bold text-text uppercase tracking-caps">
-        {lane.team && <span aria-hidden className={cn("inline-block flex-none size-2.5 rounded-2xs", lane.team)} />}
-        <span>{title ?? lane.title}</span>
-        <Pill tone="count" className="normal-case tracking-normal">{count}</Pill>
-        {extra && <span className="contents normal-case tracking-normal">{extra}</span>}
+        <TeamSquare team={team} />
+        <span>{NAME[team]}</span>
+        {tokens !== undefined && <Pill tone="count" className="normal-case tracking-normal">{tokens}</Pill>}
       </div>
+      {(role || action) && <p className="m-0 text-sm text-text-2">{role} {action}</p>}
       {children}
     </div>
   );

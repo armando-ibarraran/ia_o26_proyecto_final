@@ -2,9 +2,11 @@ import * as React from "react";
 import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-/** .seg / .seg__opt — one pressed option; arrows, Home and End move and select. */
+/** .seg / .seg__opt — one pressed option; arrows, Home and End move and select. A `disabled`
+ *  option stays focusable (aria-disabled) so its reason (`title`, `describedBy`) can be read,
+ *  but it is never chosen. */
 export const segOptionVariants = cva(
-  "px-2.5 py-0.75 border-0 rounded-xs font-sans font-medium text-sm leading-4.5 whitespace-nowrap cursor-pointer focus-visible:-outline-offset-2 max-md:min-h-11 max-md:min-w-11",
+  "px-2.5 py-0.75 border-0 rounded-xs font-sans font-medium text-sm leading-4.5 whitespace-nowrap cursor-pointer focus-visible:-outline-offset-2 max-md:min-h-11 max-md:min-w-11 aria-disabled:opacity-55 aria-disabled:cursor-not-allowed",
   {
     variants: {
       pressed: {
@@ -15,7 +17,15 @@ export const segOptionVariants = cva(
   },
 );
 
-export type SegmentOption<T extends string> = { value: T; label: React.ReactNode; ariaLabel?: string };
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: React.ReactNode;
+  ariaLabel?: string;
+  disabled?: boolean;
+  title?: string;
+  /** id of the element that explains why the option is disabled */
+  describedBy?: string;
+};
 
 export type SegmentedControlProps<T extends string> = Omit<React.ComponentProps<"div">, "onChange" | "defaultValue"> & {
   options: SegmentOption<T>[];
@@ -39,6 +49,7 @@ export function SegmentedControl<T extends string>({
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   const choose = (v: T) => {
+    if (options.find((o) => o.value === v)?.disabled) return;
     setInner(v);
     onValueChange?.(v);
   };
@@ -68,6 +79,9 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={on}
             aria-label={o.ariaLabel}
+            aria-disabled={o.disabled || undefined}
+            aria-describedby={o.describedBy}
+            title={o.title}
             tabIndex={o.value === focusable ? 0 : -1}
             className={segOptionVariants({ pressed: on })}
             onClick={() => choose(o.value)}

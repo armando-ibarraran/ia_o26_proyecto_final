@@ -137,6 +137,6 @@ services:
       interval: 5s
       retries: 12
   frontend:
-    build: ./frontend
+    build: {context: ./frontend, args: [VITE_API_URL]}
     ports: ["${TS_IP:-127.0.0.1}:8080:80"]
     networks: [ui]

@@ -1,23 +1,27 @@
-import { Card, CardBody } from "@/components/ui/card";
-import { ThemeSelect } from "@/components/ui/theme-select";
-import { Topbar } from "@/components/ui/topbar";
+import * as React from "react";
+import { useRuta } from "@/pages/comun";
+import { Partidas } from "@/pages/partidas";
+import { Partida } from "@/pages/partida";
+import { Escenarios } from "@/pages/escenarios";
+import { Agentes } from "@/pages/agentes";
+import { Sandbox } from "@/pages/sandbox";
 
-// Placeholder until the backend arrives: no screens yet. The design guide lives in frontend/docs/.
+/** Navigation with the URL hash (#/partidas/<id>, #/agentes/ad-rojo…); no router. */
 export default function App() {
-  return (
-    <>
-      <Topbar title="Arena CTF" titleAs="h1">
-        <ThemeSelect />
-      </Topbar>
-      <main className="mx-auto max-w-page px-4 py-8">
-        <Card>
-          <CardBody>
-            <p className="m-0 text-text-2">
-              Las pantallas llegan con el backend. Guía y componentes: <code>frontend/docs/</code>.
-            </p>
-          </CardBody>
-        </Card>
-      </main>
-    </>
-  );
+  const ruta = useRuta();
+  React.useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [ruta.pagina, ruta.id]);
+  switch (ruta.pagina) {
+    case "partida":
+      return <Partida key={ruta.id} id={ruta.id!} tab={ruta.tab ?? "repeticion"} />;
+    case "escenarios":
+      return <Escenarios />;
+    case "agentes":
+      return <Agentes ancla={ruta.ancla} />;
+    case "sandbox":
+      return <Sandbox />;
+    default:
+      return <Partidas filtro={ruta.filtro} />;
+  }
 }

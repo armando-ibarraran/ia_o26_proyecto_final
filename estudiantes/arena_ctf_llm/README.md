@@ -31,6 +31,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/partida-ad.ps1 -
 
 LiteLLM es la puerta de los modelos; los agentes no acceden directamente a Ollama. Si ya tienes el modelo descargado, no repitas `ollama pull`: configura `MODELO_RUTA` para apuntar a los pesos existentes.
 
+## Frontend
+
+La app web (React, en `frontend/`) muestra las partidas, los escenarios, los agentes y el sandbox. `docker compose up --build` la sirve en http://localhost:8080 y lee la API de solo lectura del panel en http://localhost:8000; sin panel muestra la evidencia guardada.
+
+Para desarrollarla, desde `frontend/`: `npm ci && npm run dev`. La URL del panel se fija al compilar con `VITE_API_URL` (vacía: `http://localhost:8000`); en Docker se pone en `.env` (`VITE_API_URL=http://…:8000`) y se reconstruye con `docker compose up --build`; es una URL pública, nunca una llave. Si la app se sirve desde otra dirección (por ejemplo `TS_IP`), define `NETLIFY_ORIGIN` con ese origen para que el panel acepte su CORS. Detalles en [frontend/docs/](frontend/docs/README.md).
+
 ## Datos y modelos
 
 La bandera, los activos y los eventos de la partida son sintéticos y se generan localmente. El modelo probado es `Qwen/Qwen3-4B`, servido con Ollama como `qwen3:4b`; su ficha declara licencia Apache 2.0: [modelo Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B). Para obtenerlo en Ollama se usa `ollama pull qwen3:4b`, descrito arriba. Los pesos quedan en el almacén local, no en Git. También se puede usar una copia ya descargada configurando `MODELO_RUTA` y `MODELO_NOMBRE` en `.env`.

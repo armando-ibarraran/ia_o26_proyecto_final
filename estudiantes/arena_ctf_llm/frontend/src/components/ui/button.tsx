@@ -11,7 +11,6 @@ export const buttonVariants = cva(
         primary: "bg-accent text-on-accent hover:bg-accent-hover",
         secondary: "bg-surface text-text border-border-strong hover:bg-surface-2",
         ghost: "bg-transparent text-text-2 hover:bg-gray-soft hover:text-text",
-        danger: "bg-danger text-on-accent hover:brightness-108",
       },
       size: {
         md: "h-7 px-2.5 text-ui",

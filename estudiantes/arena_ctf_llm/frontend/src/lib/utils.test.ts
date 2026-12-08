@@ -7,8 +7,8 @@ describe("cn() con los tokens de tokens.css", () => {
     [["shadow-node", "shadow-card"], "shadow-card"],
     [["leading-normal", "leading-console"], "leading-console"],
     [["text-sm", "text-ui"], "text-ui"],
-    [["w-list", "w-inspector"], "w-inspector"],
-    [["max-w-toast", "max-w-modal"], "max-w-modal"],
+    [["w-rail", "w-inspector"], "w-inspector"],
+    [["text-3xs", "text-xs"], "text-xs"],
     [["tracking-tight", "tracking-caps"], "tracking-caps"],
   ])("%j → %s", (input, out) => {
     expect(cn(...input)).toBe(out);

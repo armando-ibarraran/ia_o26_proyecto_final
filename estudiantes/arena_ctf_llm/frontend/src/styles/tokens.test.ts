@@ -1,6 +1,6 @@
 // tokens.css must match the reference mockup exactly, and components may only use tokens.
 import tokensCss from "./tokens.css?raw";
-import mockupHtml from "../../docs/referencia/propuesta_a2_arena_rondas.html?raw";
+import mockupHtml from "../../docs/referencia/propuesta_a3_escenarios.html?raw";
 
 type TokenMap = Record<string, string>;
 

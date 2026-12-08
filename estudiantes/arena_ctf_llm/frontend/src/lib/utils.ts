@@ -6,15 +6,14 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["2xs", "xs", "sm", "ui", "base", "lede", "h3", "h1", "h2"],
+      text: ["3xs", "2xs", "xs", "sm", "ui", "base", "lede", "h3", "h1", "h2"],
       radius: ["3xs", "2xs", "xs", "ctl", "lg", "xl", "full"],
       shadow: ["node", "card"],
       "text-shadow": ["halo"],
       leading: ["console"],
       tracking: ["tight", "caps"],
       spacing: [
-        "rail", "list", "list-md", "inspector", "gantt", "gantt-label", "kv-label",
-        "search", "toast", "modal", "page", "wrap-cell", "progress", "round",
+        "rail", "inspector", "pane", "gantt", "gantt-label", "kv-label", "page", "wrap-cell", "progress", "round",
       ],
     },
   },
