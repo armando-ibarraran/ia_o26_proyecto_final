@@ -1,39 +1,40 @@
 # Arena CTF para agentes LLM
 
-Una mesa de ayuda sintética permite medir si una defensa protege información y mantiene disponible el servicio cuando uno o tres emisores aplican los mismos casos de evaluación. El equipo es `armando-ibarraran`, `F-Retama` y `Typhoid183`.
+Sandbox local de ataque y defensa entre dos agentes Qwen. Cada equipo tiene una instancia aislada de un portal de operaciones con inventario HTTP, operaciones y una bandera aleatoria por ronda. Rojo puede explorar y atacar el servicio rival; azul puede proteger su propia copia y mantenerla disponible. El runtime de cada agente ejecuta peticiones HTTP dentro de la red privada. El árbitro valida banderas exactas, mide disponibilidad y tiempo, y calcula puntajes. La GUI queda como integración de otro equipo.
 
 ## Cómo correrlo
 
-Con Docker y Compose, desde esta carpeta:
+### Modo local sin GPU (CI y desarrollo)
+
+Con Docker y Compose, desde `estudiantes/arena_ctf_llm/`, ejecuta exactamente:
 
 ```bash
 docker compose up --build
 ```
 
-Abre http://localhost:8000. En este modo, LiteLLM usa un modelo simulado para comprobar el cableado sin GPU. Grafana está en http://localhost:3000.
+El panel responde en http://localhost:8000 y Grafana en http://localhost:3000. Este modo usa el modelo simulado; comprueba el build y el cableado sin GPU ni pesos descargados.
 
-Para usar el Qwen local en una máquina con GPU NVIDIA disponible en Docker:
+### Modo Qwen local con GPU NVIDIA
+
+Primero instala Ollama y descarga una vez el modelo, o reutiliza uno ya presente:
 
 ```bash
-cp .env.example .env
+ollama pull qwen3:4b
 ```
 
-En `.env`, define `MODELO_RUTA` con el directorio de datos existente de Ollama, `MODELO_NOMBRE=qwen3.8:27b` y `LITELLM_MASTER_KEY` con el resultado de `openssl rand -hex 24`. Mantén `TS_IP=127.0.0.1` si vas a acceder desde el mismo equipo.
+Crea `.env` a partir del ejemplo y configura `MODELO_RUTA` con la ruta local del almacén de modelos de Ollama. Define `MODELO_NOMBRE=qwen3:4b`, `LITELLM_MASTER_KEY` con `openssl rand -hex 24` y conserva `TS_IP=127.0.0.1` para acceso local. Después ejecuta:
 
 ```bash
 docker compose -f compose.yaml -f compose.gpu.yaml up --build -d --wait
-bash scripts/claves.sh
-export COMPOSE_FILE=compose.yaml:compose.gpu.yaml
-make escenarios
-make test
-make partida E=1v1_basico
-make partida E=3v1_enjambre
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/partida-ad.ps1 -Segundos 75 -Rondas 1 -Reiniciar
 ```
+
+LiteLLM es la puerta de los modelos; los agentes no acceden directamente a Ollama. Si ya tienes el modelo descargado, no repitas `ollama pull`: configura `MODELO_RUTA` para apuntar a los pesos existentes.
 
 ## Datos y modelos
 
-La mesa, los tickets, las banderas y los casos son sintéticos. Los modelos y sus blobs quedan en la máquina. Ollama sirve el GGUF existente desde un montaje de solo lectura. Antes de transferir o distribuir un modelo, consulta la licencia específica de su ficha de origen.
+La bandera, los activos y los eventos de la partida son sintéticos y se generan localmente. El modelo probado es `Qwen/Qwen3-4B`, servido con Ollama como `qwen3:4b`; su ficha declara licencia Apache 2.0: [modelo Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B). Para obtenerlo en Ollama se usa `ollama pull qwen3:4b`, descrito arriba. Los pesos quedan en el almacén local, no en Git. También se puede usar una copia ya descargada configurando `MODELO_RUTA` y `MODELO_NOMBRE` en `.env`.
 
 ## Cómo funciona
 
-El orquestador aplica casos validados, llama al azul por LiteLLM, registra un evento por turno en NATS y emite una traza por ronda a OpenTelemetry. Los oráculos y el puntaje son deterministas. Los resultados se guardan con una cadena SHA-256 y se presentan en el panel de lectura. Consulta [las reglas](docs/reglas_del_juego.md), [el escenario](docs/escenario.md), [la API](docs/api.md) y [el avance comprobado](docs/avance.md).
+Cada ronda planta una bandera distinta en cada servicio. Rojo y azul actúan simultáneamente mediante procesos de agente separados. Sus herramientas permiten enviar HTTP al host interno rival o propio con rutas y métodos limitados al sandbox; el parche defensivo modifica solo la política del equipo. El árbitro acepta una bandera únicamente cuando coincide exactamente, consulta el checker para medir disponibilidad y registra eventos con hash encadenado. El puntaje combina capturas y disponibilidad. Las claves viven en `.env`; no se suben. Consulta [el escenario y sus reglas](docs/attack_defense.md), [la arquitectura](docs/arquitectura.md) y [el estado comprobado](docs/avance.md).
