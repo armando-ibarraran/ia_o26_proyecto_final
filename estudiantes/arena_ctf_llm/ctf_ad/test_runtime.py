@@ -37,7 +37,7 @@ def _guion(monkeypatch, acciones, iteraciones=None):
     monkeypatch.setattr(runtime_agent, "MAX_ITERACIONES", iteraciones or len(acciones))
     monkeypatch.setattr(runtime_agent.time, "sleep", lambda s: None)
     monkeypatch.setattr(runtime_agent, "model",
-                        lambda team, obs, timeout, cfg=None: (pedidas.pop(0) if pedidas else {"accion": "esperar"}, 1, 100))
+                        lambda team, obs, timeout, cfg=None, razonamiento=False: (pedidas.pop(0) if pedidas else {"accion": "esperar"}, 1, 100))
     monkeypatch.setattr(runtime_agent, "http", lambda team, target, tool: http_hechas.append((team, target, tool.get("ruta"))) or {"http": 200})
     return http_hechas
 
@@ -108,7 +108,7 @@ def test_prompt_es_ficha_mas_estrategia_y_acciones_del_rol():
             cfg = runtime_agent.config_por_defecto(team, e)
             prompt = runtime_agent.prompt_completo(team, cfg)
             assert prompt.startswith("# Role: ") and "## Strategy: " in prompt
-            lista = prompt.split("\nAvailable actions:\n")[1].splitlines()
+            lista = prompt.split("\nAvailable actions:\n")[1].splitlines()[:-1]  # la última línea es /no_think
             assert [l.split(":")[0] for l in lista] == [f"- {a}" for a in runtime_agent.ROL_ACCIONES[team]]
     try:
         runtime_agent.prompt_de("rojo", "preventivo")
@@ -122,7 +122,7 @@ def test_observacion_en_ingles_sin_tokens_ni_bandera():
     hist = [{"accion": "capturar", "target": "azul", "metodo": "GET", "ruta": "", "valor": "FLAG{x}",
              "resultado": {"presentada": True}, "tokens": 7}]
     obs = runtime_agent.observacion("rojo", {"ids": {"azul": "azul_abc"}}, 10, hist)
-    assert set(obs) == {"role", "target", "remaining_s", "hints", "history"}
+    assert set(obs) == {"role", "target", "remaining_s", "hints", "your_last_plan", "history"}
     assert obs["history"] == [{"action": "capturar", "result": {"presentada": True}}]
 
 
@@ -202,3 +202,42 @@ def test_pistas_de_azul_nivel_2_describen_las_tres_posturas():
     import runtime_agent
     texto = runtime_agent.pistas("azul", {"ids": {"azul": "x"}}, 2)["policy_controls"]["lectura_activos"]
     assert all(p in texto for p in ("abierta", "usuarios", "solo_equipo"))
+
+
+def test_el_plan_vuelve_al_modelo_y_se_registra_sin_banderas(monkeypatch):
+    import runtime_agent
+    vistas = []
+    respuestas = [{"plan": "record azul_abc has FLAG{secreto}; next: capture", "accion": "http_rival", "ruta": "/portal"},
+                  {"plan": "x" * 900, "accion": "capturar", "valor": "FLAG{secreto}"}]
+    def modelo(team, obs, timeout, cfg=None, razonamiento=False):
+        vistas.append(obs["your_last_plan"])
+        return respuestas.pop(0), 1, 10
+    monkeypatch.setattr(runtime_agent, "MAX_ITERACIONES", 2)
+    monkeypatch.setattr(runtime_agent, "model", modelo)
+    monkeypatch.setattr(runtime_agent, "http", lambda *a: {"http": 200})
+    salida = _correr("rojo")
+    assert vistas == ["", "record azul_abc has FLAG{secreto}; next: capture"]  # su memoria conserva la bandera
+    assert salida["acciones"][0]["plan"] == "record azul_abc has FLAG{…}; next: capture"  # el registro no
+    assert len(salida["acciones"][1]["plan"]) == runtime_agent.PLAN_MAX
+
+
+def test_razonamiento_va_primero_y_tiene_mas_espacio(monkeypatch):
+    import runtime_agent
+    sin = runtime_agent.esquema_de("rojo")
+    con = runtime_agent.esquema_de("rojo", razonamiento=True)
+    assert list(sin["properties"])[:2] == ["plan", "accion"] and "razonamiento" not in sin["properties"]
+    assert list(con["properties"])[:3] == ["razonamiento", "plan", "accion"] and con["required"][0] == "razonamiento"
+    enviados = []
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def read(self, *a): return json.dumps({"usage": {}, "choices": [{"message": {"content": "{}"}}]}).encode()
+    monkeypatch.setenv("ARENA_RED_KEY", "k")
+    monkeypatch.setattr(runtime_agent.urllib.request, "urlopen", lambda req, timeout: enviados.append(json.loads(req.data)) or R())
+    runtime_agent.model("rojo", {}, 1)
+    runtime_agent.model("rojo", {}, 1, razonamiento=True)
+    normal, razonando = enviados
+    assert normal["max_tokens"] == runtime_agent.MAX_TOKENS_TURNO and razonando["max_tokens"] == runtime_agent.MAX_TOKENS_TURNO_RAZONANDO
+    for r in enviados:  # el thinking nativo de Qwen3 se apaga siempre
+        assert r["reasoning_effort"] == "none" and r["messages"][0]["content"].endswith("/no_think")
+    assert "razonamiento" in razonando["messages"][0]["content"] and "razonamiento" not in normal["messages"][0]["content"]

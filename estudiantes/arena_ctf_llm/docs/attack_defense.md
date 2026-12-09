@@ -122,9 +122,17 @@ El modelo no tiene memoria entre turnos: lo único que recuerda de la ronda es `
 - La respuesta más reciente se ve con hasta 2000 caracteres y las anteriores con 300; lo que pasa de ahí se marca `truncated`.
 - Cada acción registra `prompt_tokens`. Si el prompt superara el contexto que Ollama da al modelo, Ollama recortaría en silencio el principio, es decir, la ficha del rol. Por eso el lote pide fijar el contexto y revisar `max_prompt_tokens` en las métricas.
 
+## Memoria y razonamiento
+
+- **`plan`, siempre activo.** Cada respuesta del modelo empieza con un `plan`: una nota breve (la ficha pide 60 palabras como máximo) con lo que aprendió y lo que hará después. El runtime se lo devuelve en el turno siguiente como `your_last_plan`, recortado a 400 caracteres. Es su única memoria más allá del historial reciente, al estilo del árbol de tareas de PentestGPT.
+- **`razonamiento`, factor de T2.** Con `razonamiento: true` en la config (`--razonamiento` en `partida.py`, `-Razonamiento` en `partida-ad.ps1`), cada respuesta empieza con un campo de razonamiento libre (hasta 120 palabras) y el límite por respuesta sube de 256 a 768 tokens. Razonar tiene costo: cada decisión tarda más y consume más del presupuesto de 10 000 tokens por ronda, así que el agente hace menos acciones en la misma ventana.
+- **El thinking nativo de Qwen3 se apaga siempre** (`reasoning_effort: "none"` y `/no_think` al final del prompt de sistema). Con 256 tokens por respuesta, sus bloques `<think>` podrían truncar el JSON. Además, el razonamiento que se mide es el del campo, visible en los eventos.
+- `plan` y `razonamiento` quedan en cada evento `accion`, con cualquier `FLAG{…}` borrado. El modelo sí recibe su plan completo, porque anotar la bandera es parte de usar su memoria.
+
 ## Limitaciones conocidas
 
-- Aun con la ventana colapsada, un agente con muchas acciones olvida las primeras y puede repetir pasos. Lo mitigará el `plan` del paso 4, que el modelo escribe y el runtime le devuelve en cada turno.
+- Un plan es tan bueno como el modelo que lo escribe: un 4B puede escribir planes pobres o no actualizarlos. `sin_plan` en las métricas cuenta las respuestas válidas sin plan.
+- No hay memoria entre rondas (estilo Reflexion): rompería la independencia de las rondas como muestras. Queda como extensión posible.
 
 ## Cómo correrlo
 

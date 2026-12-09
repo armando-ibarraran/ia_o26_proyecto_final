@@ -52,6 +52,7 @@ def test_cuenta_errores_de_conducta_y_tardias():
     (r,) = por_ronda(ev)
     assert r["nivel_pista"] == 0 and r["tardias"] == 1
     assert (r["rojo"]["salidas_invalidas"], r["rojo"]["esperas"], r["rojo"]["acciones"], r["rojo"]["tokens"]) == (1, 1, 2, 10)
+    assert r["rojo"]["sin_plan"] == 1  # la espera no traía plan; la salida inválida no cuenta
     assert r["azul"]["fuera_de_rol"] == 1 and r["rojo"]["caidas"] == 1 and r["azul"]["sla_frac"] == 0
 
 

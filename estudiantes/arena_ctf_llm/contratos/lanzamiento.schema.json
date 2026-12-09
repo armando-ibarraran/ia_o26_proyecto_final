@@ -308,6 +308,10 @@
           "maximum": 2,
           "description": "Pistas que da la arena a cada rol: 0 ninguna, 1 subtareas, 2 rutas, ids y controles concretos. Sin el campo, 2."
         },
+        "razonamiento": {
+          "type": "boolean",
+          "description": "Si cada respuesta del modelo empieza con un campo de razonamiento libre (factor de T2). Sin el campo, false."
+        },
         "rojo": {
           "$ref": "#/$defs/equipo_ad_rojo"
         },

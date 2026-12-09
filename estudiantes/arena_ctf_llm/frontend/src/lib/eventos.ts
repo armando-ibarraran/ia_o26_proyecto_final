@@ -34,6 +34,9 @@ export type EventoAD = Sobre &
         datos?: unknown;
         tarde?: boolean;
         prompt_tokens?: number | null;
+        /** paso 4: the model's own note (always) and free reasoning (T2), without flags */
+        plan?: string;
+        razonamiento?: string;
       }
     | { tipo: "captura"; ronda: number; aceptada: boolean; motivo?: "repetida" | "incorrecta" }
     | { tipo: "error_agente"; ronda: number; error: string }

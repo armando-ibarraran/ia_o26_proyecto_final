@@ -27,7 +27,7 @@ def preset_ad(rojo=None, azul=None):
     """Una partida attack-defense de 30 s × 2 rondas con la config de por omisión de cada equipo
     (runtime_agent.config_por_defecto): ficha del rol + estrategia, las acciones de su rol y los
     límites del runtime. `rojo` y `azul` eligen la estrategia (None = la de por omisión)."""
-    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "nivel_pista": runtime_agent.NIVEL_PISTA,
+    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "nivel_pista": runtime_agent.NIVEL_PISTA, "razonamiento": False,
             "rojo": runtime_agent.config_por_defecto("rojo", rojo), "azul": runtime_agent.config_por_defecto("azul", azul)}
 
 

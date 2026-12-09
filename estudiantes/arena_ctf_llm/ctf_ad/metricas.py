@@ -26,6 +26,8 @@ def _base(acciones, errores_agente):
          # el prompt más grande de la ronda: si se acerca al contexto de Ollama, hay riesgo de recorte
          "max_prompt_tokens": max((a.get("prompt_tokens") or 0 for a in acciones), default=0),
          "esperas": sum(a.get("accion") == "esperar" for a in acciones),
+         # respuestas válidas sin plan: el modelo no está usando su única memoria
+         "sin_plan": sum(a.get("accion") != "invalida" and not a.get("plan") for a in acciones),
          "errores_runtime": errores_agente}
     for codigo, nombre in ERRORES_CONDUCTA.items():
         m[nombre] = sum(a.get("error") == codigo for a in acciones)

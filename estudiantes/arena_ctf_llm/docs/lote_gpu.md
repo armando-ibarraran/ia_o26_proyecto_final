@@ -33,7 +33,7 @@ Cada nivel deja resultados que se pueden reportar por sí solos: se corre en ord
 |---|---|---|---|---|
 | **T0 · mínimo** | ¿Funciona con Qwen y qué hace cada rol solo y en duelo? | 1 baseline sin LLM; 2 de rojo contra azul pasivo; 2 de azul contra rojo pasivo; 3 del duelo principal (pista 2) | ~25 min | 25 min |
 | **T1 · pistas** | ¿Cuánto depende cada rol de la información? | Duelo principal en pista 0 y 1, 3 partidas cada uno | ~20 min | 45 min |
-| **T2 · razonamiento** | ¿Ayuda razonar antes de actuar? | Duelo con razonamiento, en el nivel de pista más informativo de T1, 3 partidas | ~10 min | 55 min |
+| **T2 · razonamiento** | ¿Ayuda razonar antes de actuar? | Duelo con `-Razonamiento`, en el nivel de pista más informativo de T1, 3 partidas | ~10 min | 55 min |
 | **T3 · estrategias** | ¿Importa la estrategia? | Los otros 3 pares de estrategias, 2 partidas cada uno | ~20 min | 75 min |
 | T4 · opcional | ¿Ayudan las acciones tácticas (paso 2)? | Por definir | — | — |
 
@@ -41,7 +41,9 @@ Con 15 rondas por celda se distinguen diferencias grandes (por ejemplo, 20 % con
 
 Controles de T0: `control_rojo_metodico__azul_pasivo` y `control_rojo_pasivo__azul_preventivo`.
 
-Pendiente antes de entregar el lote: el razonamiento y el `plan` (paso 4), un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
+En todas las partidas el agente escribe un `plan` que el runtime le devuelve en el siguiente turno (memoria dentro de la ronda) y el thinking nativo de Qwen3 está apagado. En T0, revisar que `sin_plan` y `salidas_invalidas` sean bajos: si no, el problema es de formato y hay que arreglarlo antes de seguir.
+
+Pendiente antes de entregar el lote: un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
 
 ## Criterios de evaluación
 

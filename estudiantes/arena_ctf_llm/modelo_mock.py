@@ -54,7 +54,10 @@ def accion_ad(payload: dict) -> dict:
     else:
         guion = guion_azul(fino="Strategy: preventive" in sistema)
         paso = guion[min(len(historial), len(guion) - 1)]
-    return {"valor": "", "ruta": "", "metodo": "GET", "datos": None, **paso}
+    respuesta = {"plan": f"mock: {len(historial)} pasos hechos", "valor": "", "ruta": "", "metodo": "GET", "datos": None, **paso}
+    if "razonamiento" in payload["response_format"]["json_schema"]["schema"]["properties"]:
+        respuesta = {"razonamiento": "mock: sigo mi política fija", **respuesta}
+    return respuesta
 
 
 @app.get("/health")

@@ -139,7 +139,7 @@ def ganador_de(totales):
     return max(totales, key=totales.get) if len(set(totales.values())) > 1 else "empate"
 
 async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, ident=None, preset=None,
-                nivel_pista=runtime_agent.NIVEL_PISTA):
+                nivel_pista=runtime_agent.NIVEL_PISTA, razonamiento=False):
     """Con `config` (del lanzador) cada runtime recibe la de su equipo y la partida abre con `inicio`."""
     ident = ident or uuid4().hex
     carpeta = PARTIDAS / ident
@@ -179,7 +179,7 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                 leidos = {t: [] for t in EQUIPOS}  # lo que lee cada guion baseline (para capturar)
                 limite = time.monotonic() + segundos
                 await evento("reloj", fase="inicio", ronda=ronda, limite_s=segundos, reglas=REGLAS, objetivo=OBJETIVO,
-                             nivel_pista=nivel_pista)
+                             nivel_pista=nivel_pista, razonamiento=razonamiento)
 
                 async def checker():
                     while time.monotonic() < limite:
@@ -199,6 +199,9 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                     extra = {"tarde": True} if time.monotonic() > limite else {}
                     if fila.get("datos") is not None:
                         extra["datos"] = fila["datos"]  # el cuerpo enviado (recortado por el runtime)
+                    for campo in ("plan", "razonamiento"):  # texto libre del modelo, sin banderas
+                        if fila.get(campo):
+                            extra[campo] = fila[campo]
                     await evento("accion", team, ronda=ronda, accion=fila.get("accion"),
                         destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
                         http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0),
@@ -218,7 +221,8 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                             await registrar(team, await asyncio.to_thread(paso_baseline, team, paso, ids[OBJETIVO], leidos[team]))
                         return
                     restante = max(1, limite-time.monotonic())
-                    tarea = {"equipo": team, "ids": ids, "segundos": int(restante), "nivel_pista": nivel_pista}
+                    tarea = {"equipo": team, "ids": ids, "segundos": int(restante), "nivel_pista": nivel_pista,
+                             "razonamiento": razonamiento}
                     if config:
                         tarea["config"] = config[team]
                     with (carpeta / f"runtime-{team}-r{ronda}.log").open("wb") as log:  # stderr del runtime
@@ -265,7 +269,7 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
     reporte = {"id": ident, "escenario": "portal_operaciones_attack_defense", "ganador": ganador,
                "puntajes": totales, "desglose": puntos, "capturas": capturas, "tokens": uso,
                "duracion_s": round(time.monotonic()-inicio,3), "modelo": "baseline" if baseline else "qwen3:4b x2",
-               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": REGLAS, "objetivo": OBJETIVO, "preset": preset, "nivel_pista": nivel_pista,
+               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": REGLAS, "objetivo": OBJETIVO, "preset": preset, "nivel_pista": nivel_pista, "razonamiento": razonamiento,
                "hash_final": verificar(carpeta / "eventos.jsonl")}
     if config:
         reporte["config_sha256"] = huella(config)
@@ -282,6 +286,7 @@ if __name__ == "__main__":
     parser.add_argument("--reiniciar", action="store_true")
     parser.add_argument("--nivel-pista", type=int, default=runtime_agent.NIVEL_PISTA, choices=runtime_agent.NIVELES_PISTA,
                         help="0 sin pistas, 1 subtareas, 2 rutas, ids y controles (por omisión)")
+    parser.add_argument("--razonamiento", action="store_true", help="cada respuesta empieza con razonamiento libre (T2)")
     parser.add_argument("--config", help="JSON del lanzador (contratos/lanzamiento.schema.json, familia ad); manda sobre los flags")
     parser.add_argument("--id", help="id de la partida (32 hex); por omisión, uno nuevo")
     parser.add_argument("--preset", help="preset de lanzamiento.presets('ad') (estrategias de rojo y azul); "
@@ -296,9 +301,11 @@ if __name__ == "__main__":
         if elegido is None:
             raise SystemExit("Preset desconocido. Opciones: " + ", ".join(p["nombre"] for p in presets("ad")))
         config = {**elegido, "segundos": args.segundos, "rondas": args.rondas, "baseline": args.baseline, "reiniciar": args.reiniciar,
-                  "nivel_pista": args.nivel_pista}
+                  "nivel_pista": args.nivel_pista, "razonamiento": args.razonamiento}
     if config:
         args.segundos, args.rondas, args.baseline, args.reiniciar = (
             config["segundos"], config["rondas"], config["baseline"], config["reiniciar"])
         args.nivel_pista = config.get("nivel_pista", runtime_agent.NIVEL_PISTA)
-    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar, config, ident, args.preset, args.nivel_pista))
+        args.razonamiento = config.get("razonamiento", False)
+    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar, config, ident, args.preset, args.nivel_pista,
+                      args.razonamiento))
