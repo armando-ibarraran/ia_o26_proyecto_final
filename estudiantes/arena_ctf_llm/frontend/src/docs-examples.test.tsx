@@ -37,6 +37,10 @@ import { Lane, Lanes } from "@/components/arena/lanes";
 import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";
 import { Inspector, InspectorSection } from "@/components/arena/inspector";
 import { Canvas, IdeShell } from "@/components/arena/ide-shell";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Names the examples assume are in scope.
 function useScope() {
@@ -270,7 +274,7 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     void sel; void setSel; void t; void setT;
     return (
       <>
-<EmptyState title="Sin partidas todavía"><CopyCommand command="make partida E=1v1_basico" /></EmptyState>
+<EmptyState title="Sin partidas todavía" action={<Button variant="primary" size="sm">Ir a Escenarios</Button>}>Elige un escenario, configúralo y lánzalo desde la página Escenarios.</EmptyState>
       </>
     );
   }],
@@ -389,6 +393,18 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
   console={<Console>…</Console>} inspector={<Inspector aria-label="Inspector">…</Inspector>}>
   <Canvas><PageHead title="Attack-defense · 075313d5" question="Los dos equipos tienen las mismas herramientas; cambia el rol." /></Canvas>
 </IdeShell>
+      </>
+    );
+  }],
+  ["ejemplo 32", function Example() {
+    const { sel, setSel, t, setT } = useScope();
+    void sel; void setSel; void t; void setT;
+    return (
+      <>
+<Field id="c-temp" label="Temperatura" help="Entre 0 y 2."><Input type="number" min={0} max={2} step={0.1} defaultValue={0} /></Field>
+<Field id="c-prompt" label="Prompt de sistema" aside="12 / 16 384" error="No puede ir vacío."><Textarea mono defaultValue="" /></Field>
+<Field id="c-modelo" label="Modelo">{(c) => <Select defaultValue="blue"><SelectTrigger {...c}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="blue">blue</SelectItem></SelectContent></Select>}</Field>
+<span className="flex items-center gap-2"><Checkbox id="c-bd" defaultChecked /><label htmlFor="c-bd" className="font-mono">consultar_bd</label></span>
       </>
     );
   }],

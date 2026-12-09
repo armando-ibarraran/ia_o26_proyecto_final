@@ -4,6 +4,8 @@ networks:
   models: {internal: true}
   obs: {internal: true}
   ui: {}
+  # Solo entre el nginx del frontend y el lanzador: el lanzador corre motores y no debe salir a internet.
+  lanzador: {internal: true}
 volumes:
   partidas: {}
   db: {}
@@ -136,7 +138,30 @@ services:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/salud')"]
       interval: 5s
       retries: 12
+  lanzador:
+    <<: *app
+    # Lanza partidas configuradas desde la GUI (POST /api/partidas). Sin socket de Docker: corre los
+    # motores como subprocesos en su propio contenedor. Solo redes internas y sin puerto publicado:
+    # el navegador llega por el nginx del frontend (/lanzador/ → lanzador:8001).
+    command: [uvicorn, lanzador:app, --host, 0.0.0.0, --port, "8001"]
+    init: true  # recoge los procesos huérfanos de los motores (runtimes de attack-defense)
+    networks: [arena, lanzador]
+    environment:
+      NETLIFY_ORIGIN: ${NETLIFY_ORIGIN:-}
+      NATS_URL: nats://nats:4222
+      LITELLM_URL: http://litellm:4000
+      ARENA_BLUE_KEY: ${ARENA_BLUE_KEY:-sk-arena-ci-local}
+      ARENA_RED_KEY: ${ARENA_RED_KEY:-sk-arena-ci-local}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel:4318/v1/traces
+    volumes: [partidas:/app/partidas]
+    depends_on:
+      litellm: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/salud')"]
+      interval: 5s
+      retries: 12
   frontend:
-    build: {context: ./frontend, args: [VITE_API_URL]}
+    build: {context: ./frontend, args: [VITE_API_URL, VITE_LANZADOR_URL]}
     ports: ["${TS_IP:-127.0.0.1}:8080:80"]
-    networks: [ui]
+    networks: [ui, lanzador]

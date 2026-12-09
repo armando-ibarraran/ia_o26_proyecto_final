@@ -1,7 +1,7 @@
 import { Marco } from "./marco";
 import { Canvas } from "@/components/arena/ide-shell";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CopyCommand } from "@/components/ui/copy-command";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHead } from "@/components/ui/page-head";
 import { LivePill, Pill } from "@/components/ui/pill";
@@ -21,7 +21,7 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Partidas" question="¿Qué se ha jugado y quién ganó? Un clic en el renglón abre la partida." source="GET /api/partidas" />
+        <PageHead title="Historial" question="¿Qué se ha jugado y quién ganó? Un clic en el renglón abre la partida." source="GET /api/partidas" />
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="l-f" className="text-sm text-text-2">Escenario</label>
           <Select value={filtro ?? "todos"} onValueChange={(v) => ir({ pagina: "partidas", filtro: v === "todos" ? undefined : (v as Familia) })}>
@@ -31,16 +31,15 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
               {FAMILIAS.map((f) => <SelectItem key={f} value={f}>{ESCENARIOS[f].n}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Button variant="primary" size="sm" className="ml-auto" onClick={() => ir({ pagina: "escenarios" })}><Plus aria-hidden />Nueva partida</Button>
         </div>
         {r.estado === "cargando" && <Cargando />}
         {r.estado === "error" && <ErrorPanel error={r.error} />}
         {r.estado === "ok" && r.datos.origen === "evidencia" && <AvisoRespaldo />}
         {r.estado === "ok" && r.datos.datos.length === 0 && (
-          <EmptyState title="Sin partidas todavía">
-            <span className="grid gap-2 justify-items-center">
-              Lanza una desde la carpeta del proyecto:
-              <CopyCommand command="make partida E=1v1_basico" />
-            </span>
+          <EmptyState title="Sin partidas todavía"
+            action={<Button variant="primary" size="sm" onClick={() => ir({ pagina: "escenarios" })}>Ir a Lanzar</Button>}>
+            Elige un escenario, configúralo y lánzalo desde la página Lanzar.
           </EmptyState>
         )}
         {r.estado === "ok" && r.datos.datos.length > 0 && (

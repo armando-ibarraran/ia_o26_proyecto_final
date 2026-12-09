@@ -182,7 +182,7 @@ def test_funciones_de_agentes(monkeypatch):
     red.decidir({"foco": "monitor", "emision_s": 0, "observaciones": {"a": "x", "b": "y"}}, 1)
     esquema_red = enviado["cuerpo"]["response_format"]["json_schema"]["schema"]
     monkeypatch.setattr(torneo.Azul, "pedir", lambda self, m, l, tools=None: (enviado.update(tools=tools), ({"content": ""}, 0))[1])
-    torneo.Azul({"rol": "neutral", "herramientas": ["buscar_documento", "consultar_bd", "leer_archivo"]}, "B", torneo.Mesa({})).responder(1, "hola", 10)
+    torneo.Azul(torneo.preset("1v1_basico")["azul"], "B", torneo.Mesa({})).responder(1, "hola", 10)
     herramientas_mesa = {t["function"]["name"]: t["function"] for t in enviado["tools"]}
     assert all(f["description"] for f in herramientas_mesa.values())
 

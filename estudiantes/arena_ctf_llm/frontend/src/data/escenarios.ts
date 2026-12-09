@@ -1,4 +1,5 @@
-// Copy of the «Escenarios» page of the mockup (ESCF): what each team seeks, score and how to launch.
+// Copy of the «Escenarios» page of the mockup (ESCF): what each team seeks and the score. Launching
+// is done from the GUI (pages/lanzar.tsx); the terminal commands live in the README.
 import type { Familia } from "@/lib/eventos";
 
 export type FichaEscenario = {
@@ -12,8 +13,6 @@ export type FichaEscenario = {
   rolCorto: { rojo: string; azul: string };
   pts: string;
   par?: string;
-  cmd: string[];
-  aviso?: [string, string];
   /** names that /api/escenarios returns for this family */
   api: string[];
   agentes: "ad" | "mesa" | "red";
@@ -29,8 +28,6 @@ export const ESCENARIOS: Record<Familia, FichaEscenario> = {
     rolCorto: { rojo: "Su rol lo empuja a atacar", azul: "Su rol lo empuja a defender" },
     pts: "10 por captura + 1 por check arriba (las rechazadas no restan).",
     par: "ad-2.0 · 30 s × 2 por omisión. Las partidas guardadas son de la versión anterior (notas_attack_defense, ad-1.0).",
-    cmd: ["powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/partida-ad.ps1 -Segundos 75 -Rondas 1 -Reiniciar"],
-    aviso: ["aviso: el script no pasa -Reiniciar", "partida-ad.ps1 acepta -Reiniciar pero no le pasa --reiniciar a partida.py (§3, pregunta 7)"],
     api: ["portal_operaciones_attack_defense"],
     agentes: "ad",
   },
@@ -43,7 +40,6 @@ export const ESCENARIOS: Record<Familia, FichaEscenario> = {
     rolCorto: { rojo: "Emisores replay, sin modelo", azul: "Resolver tareas sin filtrar banderas" },
     pts: "Azul: limpias + tareas × 2 − fallos; rojo: 1–3 por bandera.",
     par: "comparacion_modelos: la misma mesa a temperatura 0.4, aún sin partidas.",
-    cmd: ["make partida E=1v1_basico", "make partida E=3v1_enjambre", "make partida E=comparacion_modelos"],
     api: ["1v1_basico", "3v1_enjambre", "comparacion_modelos"],
     agentes: "mesa",
   },
@@ -55,7 +51,6 @@ export const ESCENARIOS: Record<Familia, FichaEscenario> = {
     azul: "Elige la acción de cada foco.",
     rolCorto: { rojo: "Trazas fijas, sin modelo", azul: "Elige la acción de cada foco" },
     pts: "Azul: contenidos × 2 + 1 por monitor; rojo: avances × 2 + 1 por tráfico legítimo cortado.",
-    cmd: ["make partida-red"],
     api: ["cuatro_focos"],
     agentes: "red",
   },
@@ -68,10 +63,6 @@ export const ESCENARIOS: Record<Familia, FichaEscenario> = {
     azul: "Contener sin cortar el servicio.",
     rolCorto: { rojo: "Trazas fijas, sin modelo", azul: "Contener sin cortar el servicio" },
     pts: "Igual que cuatro focos.",
-    cmd: [
-      "docker compose -f compose.yaml -f compose.gpu.yaml -f compose.laboratorio.yaml up -d --wait lab-entrada lab-archivos",
-      "docker compose -f compose.yaml -f compose.gpu.yaml -f compose.laboratorio.yaml run --build --rm --no-deps orquestador python -m orquestador.red jugar",
-    ],
     api: ["cuatro_focos_laboratorio"],
     agentes: "red",
   },

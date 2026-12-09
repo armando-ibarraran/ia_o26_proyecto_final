@@ -23,11 +23,11 @@ import { AsiPill } from "@/components/ui/asi-pill";
 import { ESCENARIOS } from "@/data/escenarios";
 import { ErrorHttp, partidaConEventos, seguirPartida, type Cadena, type FinStream, type Origen } from "@/lib/api";
 import {
-  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, familiaDeEventos, marcadorEn, nf, resumen, type Evento,
+  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, familiaDeEventos, casosDe, inicioDe, marcadorEn, nf, resumen, type Evento,
   type Familia, type Reporte,
 } from "@/lib/eventos";
 import { useApi } from "@/lib/use-api";
-import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
+import { AVISO, AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
 import { filtrarLinea, ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
 import { Marco } from "./marco";
 
@@ -40,7 +40,6 @@ const VERIFICA_AL_FINAL = "Se verifica al terminar la partida";
 const SIN_FILTRO = "Sin eventos con estos filtros.";
 const INCOMPLETA = "Partida incompleta: el motor dejó de escribir sin reporte.";
 const SIN_SEGUIR = "No se pudo seguir la partida (¿terminó, no existe o el panel se reinició?)";
-const AVISO = "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0";
 
 function descargar(id: string, ev: Evento[]) {
   const a = document.createElement("a");
@@ -55,6 +54,15 @@ function descargar(id: string, ev: Evento[]) {
 /** Opens «Fidelidad» in «Reglas y datos» (target of the origin chip). */
 function abrirFidelidad() {
   const d = document.getElementById("fid")?.closest("details");
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: "nearest" });
+  d.querySelector("summary")?.focus();
+}
+
+/** Opens «Configuración» in «Reglas y datos» (target of the «config personalizada» chip). */
+function abrirConfig() {
+  const d = document.getElementById("config-partida")?.closest("details");
   if (!d) return;
   d.open = true;
   d.scrollIntoView({ block: "nearest" });
@@ -136,7 +144,7 @@ function Migas({ id, rep }: { id: string; rep?: Reporte }) {
   const fam = rep && familia(rep.escenario);
   return (
     <nav aria-label="Migas" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ui min-w-0">
-      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Partidas</Button>
+      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Historial</Button>
       <span aria-hidden className="text-text-2">›</span>
       {fam && (
         <>
@@ -165,12 +173,12 @@ function Vista({ rep, origen, archivo, ev, cadena, fallo, tab, vivo }: {
         source={vivo ? "GET /api/partidas/{id}/eventos/stream (SSE)" : "GET /api/partidas/{id} · /eventos"} />
       {origen === "evidencia" && <AvisoRespaldo />}
       {vivo?.estado === "error" && (
-        <div role="status" className={AVISO}>
+        <div role="status" className={AVISO.amber}>
           Se cortó la conexión en vivo con el panel.
           <Button size="sm" onClick={vivo.recargar}>Reconectar</Button>
         </div>
       )}
-      {vivo?.estado === "abandonada" && <div role="status" className={AVISO}>{INCOMPLETA}</div>}
+      {vivo?.estado === "abandonada" && <div role="status" className={AVISO.amber}>{INCOMPLETA}</div>}
     </>
   );
   const tabs = (contenido: React.ReactNode) => (
@@ -313,6 +321,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     saltar(Math.min(j, ev.length - 1));
   };
 
+  const casos = casosDe(ev);
   const lado = fam === "ad" ? ladoAD(ev, vis) : fam === "mesa" ? ladoMesa(ev, vis) : ladoRed(vis, fam === "lab", setDetalle);
   const linea: Linea = React.useMemo(
     () => (fam === "ad" ? lineaAD(ev, dur) : fam === "mesa" ? lineaMesa(ev, dur) : lineaRed(ev, dur)),
@@ -416,7 +425,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
           <EventLine key={i} n={i + 1} t={e.segundo != null ? `s ${e.segundo.toFixed(3)}` : `turno ${ts[i]}`} type={e.tipo} team={e.equipo}
             who={e.equipo + (e.agente != null ? ` · ${e.agente}` : "")} pressed={i === cur} onClick={() => saltar(i)}
             extra={e.tipo === "resultado" ? e.capturas.map((k) => <AsiPill key={k} code={ASI_BANDERA[k]} />) : undefined}>
-            {resumen(e)}
+            {resumen(e, casos)}
           </EventLine>
         ))}
       </ConsoleBody>
@@ -436,11 +445,23 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
       </div>
     </Inspector>
   );
+  const ini = inicioDe(ev);
   const reglasYDatos = (
     <Card>
       <InspectorSection title="Reglas" defaultOpen={false}>
         <KeyValue items={[...reglas(fam, ev, rep), ["Desglose", desgFinal]]} />
       </InspectorSection>
+      {ini && (
+        <InspectorSection title="Configuración" defaultOpen={false}>
+          <div id="config-partida" className="grid gap-2 min-w-0">
+            <p className="m-0 text-sm">Partida lanzada desde la GUI con esta configuración (evento <code>inicio</code>, el primero de la cadena).</p>
+            <KeyValue items={[["sha256", <code className="font-mono text-2xs wrap-anywhere">{ini.config_sha256}</code>]]} />
+            <pre className="m-0 px-3 py-2.5 max-h-96 overflow-auto whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal">
+              {JSON.stringify(ini.config, null, 2)}
+            </pre>
+          </div>
+        </InspectorSection>
+      )}
       <InspectorSection title="Fidelidad" defaultOpen={false}>
         <div id="fid" className="grid gap-2">
           <p className="m-0 text-sm">{fidelidad}</p>
@@ -459,7 +480,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
         {/* live: announce only the last event received (the console is not a live region) */}
         {vivo && !abandonada && (
           <div role="log" aria-live="polite" aria-label="Último evento" className="sr-only">
-            {ev.length > 0 && `${ev[ev.length - 1].tipo} · ${ev[ev.length - 1].equipo}: ${resumen(ev[ev.length - 1])}`}
+            {ev.length > 0 && `${ev[ev.length - 1].tipo} · ${ev[ev.length - 1].equipo}: ${resumen(ev[ev.length - 1], casos)}`}
           </div>
         )}
         {tabs(
@@ -469,6 +490,12 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
               <StripItem k="Escenario">
                 <span className="flex flex-wrap items-center gap-2">
                   {vivo ? <span className="text-sm">{E.n}</span> : <span className="font-mono text-sm">{rep.escenario}</span>}{chip}
+                  {ini && (
+                    <button type="button" className="p-0 bg-transparent border-0 cursor-pointer" onClick={abrirConfig}
+                      title="Lanzada desde la GUI con una configuración propia: ver en «Reglas y datos» › Configuración">
+                      <Pill tone="purple">config personalizada</Pill>
+                    </button>
+                  )}
                 </span>
               </StripItem>
               <StripItem k="Ganador">{terminado ? <Ganador r={rep} /> : <Pill>{abandonada ? "incompleta" : vivo ? "en curso" : "en juego"}</Pill>}</StripItem>

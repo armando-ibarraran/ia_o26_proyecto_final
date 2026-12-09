@@ -49,3 +49,15 @@ services:
       - ./ctf_ad:/ctf:ro
       - ad-rojo:/equipos/rojo
       - ad-azul:/equipos/azul
+  lanzador:
+    networks: [arena, lanzador, ad]
+    environment:
+      PYTHONPATH: /app
+      AD_ROJO_TOKEN: ${AD_ROJO_TOKEN}
+      AD_AZUL_TOKEN: ${AD_AZUL_TOKEN}
+      AD_CHECKER_TOKEN: ${AD_CHECKER_TOKEN}
+      ARENA_RED_KEY: ${ARENA_RED_KEY}
+    volumes:
+      - ./ctf_ad:/ctf:ro
+      - ad-rojo:/equipos/rojo
+      - ad-azul:/equipos/azul

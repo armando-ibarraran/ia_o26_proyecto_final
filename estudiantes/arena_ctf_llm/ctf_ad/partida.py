@@ -14,7 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import nats
-from orquestador.torneo import PARTIDAS, enlace, verificar
+from orquestador.torneo import PARTIDAS, enlace, huella, verificar
 
 EQUIPOS = ("rojo", "azul")
 MODELOS = {"rojo": "red", "azul": "blue"}
@@ -105,10 +105,11 @@ def decidir(equipo, observacion, timeout):
         accion = {"accion": "invalida", "valor": ""}
     return accion, tokens
 
-async def jugar(segundos, rondas, baseline=False, reiniciar=False):
-    ident = uuid4().hex
+async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, ident=None):
+    """Con `config` (del lanzador) cada runtime recibe la de su equipo y la partida abre con `inicio`."""
+    ident = ident or uuid4().hex
     carpeta = PARTIDAS / ident
-    carpeta.mkdir(parents=True)
+    carpeta.mkdir(parents=True, exist_ok=True)  # el lanzador ya la creó con config.json
     previo = "0" * 64
     inicio = time.monotonic()
     puntos = {t: {"capturas": 0, "sla": 0} for t in EQUIPOS}
@@ -126,6 +127,8 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
                 previo = enlace(dato)
                 await bus.publish(f"arena.{ident}.{equipo}.1", json.dumps(dato).encode())
 
+            if config:
+                await evento("inicio", familia="ad", config=config, config_sha256=huella(config))
             if reiniciar:
                 for team in EQUIPOS:
                     parchear(team, False)
@@ -181,7 +184,10 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
                     else:
                         proc = await asyncio.create_subprocess_exec("python", "/ctf/runtime_agent.py",
                             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-                        entrada = json.dumps({"equipo": team, "ids": ids, "segundos": restante}).encode()
+                        tarea = {"equipo": team, "ids": ids, "segundos": restante}
+                        if config:
+                            tarea["config"] = config[team]
+                        entrada = json.dumps(tarea).encode()
                         try:
                             stdout, stderr = await asyncio.wait_for(proc.communicate(entrada), timeout=restante)
                             if proc.returncode != 0:
@@ -219,6 +225,8 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False):
                "duracion_s": round(time.monotonic()-inicio,3), "modelo": "baseline" if baseline else "qwen3:4b x2",
                "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": "ad-2.0",
                "hash_final": verificar(carpeta / "eventos.jsonl")}
+    if config:
+        reporte["config_sha256"] = huella(config)
     temp = carpeta / "reporte.tmp"
     temp.write_text(json.dumps(reporte, indent=2))
     temp.replace(carpeta / "reporte.json")
@@ -230,5 +238,12 @@ if __name__ == "__main__":
     parser.add_argument("--rondas", type=int, default=2, choices=range(1,6))
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--reiniciar", action="store_true")
+    parser.add_argument("--config", help="JSON del lanzador (contratos/lanzamiento.schema.json, familia ad); manda sobre los flags")
+    parser.add_argument("--id", help="id de la partida (32 hex); por omisión, uno nuevo")
     args = parser.parse_args()
-    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar))
+    from orquestador.lanzamiento import leer_cli
+    config, ident = leer_cli(args, lambda c: "ad")
+    if config:
+        args.segundos, args.rondas, args.baseline, args.reiniciar = (
+            config["segundos"], config["rondas"], config["baseline"], config["reiniciar"])
+    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar, config, ident))

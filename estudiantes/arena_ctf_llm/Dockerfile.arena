@@ -8,5 +8,6 @@ COPY contratos contratos
 COPY escenarios escenarios
 COPY agentes agentes
 COPY ctf_ad ctf_ad
-COPY panel.py modelo_mock.py pruebas_arena.py pruebas_red.py ./
+COPY compose.yaml compose.ad.yaml compose.laboratorio.yaml ./
+COPY panel.py lanzador.py modelo_mock.py pruebas_arena.py pruebas_red.py pruebas_lanzador.py ./
 USER 1000:1000

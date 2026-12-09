@@ -7,23 +7,27 @@ import { Pill } from "@/components/ui/pill";
 import { AVISO_RESPALDO } from "@/lib/api";
 import type { Familia, Puntajes, Reporte } from "@/lib/eventos";
 
-export type Pagina = "partidas" | "partida" | "escenarios" | "agentes" | "sandbox";
-export type Ruta = { pagina: Pagina; id?: string; tab?: "repeticion" | "resultado"; ancla?: string; filtro?: Familia };
+export type Pagina = "partidas" | "partida" | "escenarios" | "lanzar" | "agentes" | "sandbox";
+export type Ruta = { pagina: Pagina; id?: string; tab?: "repeticion" | "resultado"; ancla?: string; filtro?: Familia; familia?: Familia };
 
-/** #/partidas[?e=ad] · #/partidas/<id>[/resultado] · #/escenarios · #/agentes[/<ancla>] · #/sandbox */
+const esFamilia = (x: string | undefined): x is Familia => x === "ad" || x === "mesa" || x === "focos" || x === "lab";
+
+/** #/partidas[?e=ad] · #/partidas/<id>[/resultado] · #/escenarios · #/lanzar/<familia> · #/agentes[/<ancla>] · #/sandbox */
 export function leerRuta(hash: string): Ruta {
   const [camino, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const [p, a, b] = camino.split("/");
   if (p === "partidas" && a) return { pagina: "partida", id: a, tab: b === "resultado" ? "resultado" : "repeticion" };
   if (p === "escenarios" || p === "sandbox") return { pagina: p };
+  if (p === "lanzar") return esFamilia(a) ? { pagina: "lanzar", familia: a } : { pagina: "escenarios" };
   if (p === "agentes") return { pagina: "agentes", ancla: a };
   const e = new URLSearchParams(query).get("e");
-  return { pagina: "partidas", filtro: e === "ad" || e === "mesa" || e === "focos" || e === "lab" ? e : undefined };
+  return { pagina: "partidas", filtro: esFamilia(e ?? undefined) ? (e as Familia) : undefined };
 }
 
 export function hrefDe(r: Ruta): string {
   if (r.pagina === "partida") return `#/partidas/${r.id}${r.tab === "resultado" ? "/resultado" : ""}`;
   if (r.pagina === "agentes") return `#/agentes${r.ancla ? `/${r.ancla}` : ""}`;
+  if (r.pagina === "lanzar") return `#/lanzar/${r.familia}`;
   if (r.pagina === "partidas") return `#/partidas${r.filtro ? `?e=${r.filtro}` : ""}`;
   return `#/${r.pagina}`;
 }
@@ -52,10 +56,16 @@ export const Term = ({ t, children }: { t: keyof typeof GLOS; children?: React.R
 
 export const corto = (id: string) => id.slice(0, 8);
 
+/** Notice box with a left rule: amber for warnings, red for errors (the only copy of these classes). */
+export const AVISO = {
+  amber: "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0",
+  red: "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-red rounded-ctl bg-red-soft text-red-ink text-sm min-w-0",
+} as const;
+
 /** Warning (amber) when the panel did not answer and the page shows the saved evidence. */
 export function AvisoRespaldo() {
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0">
+    <div role="status" className={AVISO.amber}>
       <OriginChip title="Datos de evidencia/ copiados en la app">evidencia</OriginChip>
       {AVISO_RESPALDO}
     </div>

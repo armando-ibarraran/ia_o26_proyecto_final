@@ -19,7 +19,7 @@ Acción. Usa `buttonVariants` para dar el mismo aspecto a un `<a>`.
 ```
 
 ### Select
-Lista desplegable (Radix): teclado, typeahead y portal. Se usa en los filtros de la consola y de Partidas.
+Lista desplegable (Radix): teclado, typeahead y portal. Se usa en los filtros de la consola y de Historial.
 - Import: `import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";`
 - Props: `Select` recibe las de Radix Root (`value`, `onValueChange`, `defaultValue`). `SelectTrigger` tiene `width`: `full | auto` (por defecto `full`) y necesita un nombre accesible: un `<label htmlFor>` con su `id`, o `aria-label`.
 - Referencia: `.select` y `.pa2-filters .select`.
@@ -32,6 +32,21 @@ Lista desplegable (Radix): teclado, typeahead y portal. Se usa en los filtros de
     <SelectItem value="captura">captura</SelectItem>
   </SelectContent>
 </Select>
+```
+
+### Field, Input, Textarea y Checkbox
+Controles de formulario (el formulario «Configurar y lanzar»). `Input`, `Textarea` y `Checkbox` son los nativos con estilo: borde `border-control`, foco global de acento y, con `aria-invalid`, borde rojo y fondo `red-soft`. `Field` pone la etiqueta, el control, la ayuda y el error, y conecta todo.
+- Import: `import { Field } from "@/components/ui/field"; import { Input } from "@/components/ui/input"; import { Textarea } from "@/components/ui/textarea"; import { Checkbox } from "@/components/ui/checkbox";`
+- `Input`: las props de `<input>`, más `width`: `full | auto` (por defecto `full`) y `mono` (por defecto `false`). 28 px de alto; 44 px por debajo de 760 px.
+- `Textarea`: las de `<textarea>`, más `size`: `md | sm` (alto mínimo; por defecto `md`) y `mono`. Crece en vertical.
+- `Checkbox`: el `<input type="checkbox">` nativo teñido con `accent` (teclado y lectores de pantalla de serie), con `size`: `md | sm`. Va con su `<label htmlFor>`. Una opción obligatoria lleva `aria-disabled` y su motivo en `aria-describedby`; quien lo usa ignora el cambio.
+- `Field`: `id` (va al control), `label`, `help?`, `error?`, `aside?` (a la derecha de la etiqueta: el contador de caracteres) y `layout`: `stack | inline` (por defecto `stack`). Al control le pone `id`, `aria-invalid` (con `error`) y `aria-describedby` (ayuda y error). Si el control es anidado (un `Select`, cuyo disparador es lo enfocable), `children` es una función que recibe esas props.
+- Referencia: `.input` y `.select` de la maqueta (la 3.0 no tiene formularios; mismo borde, alto y foco que `.select`).
+```tsx
+<Field id="c-temp" label="Temperatura" help="Entre 0 y 2."><Input type="number" min={0} max={2} step={0.1} defaultValue={0} /></Field>
+<Field id="c-prompt" label="Prompt de sistema" aside="12 / 16 384" error="No puede ir vacío."><Textarea mono defaultValue="" /></Field>
+<Field id="c-modelo" label="Modelo">{(c) => <Select defaultValue="blue"><SelectTrigger {...c}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="blue">blue</SelectItem></SelectContent></Select>}</Field>
+<span className="flex items-center gap-2"><Checkbox id="c-bd" defaultChecked /><label htmlFor="c-bd" className="font-mono">consultar_bd</label></span>
 ```
 
 ### SegmentedControl
@@ -127,7 +142,7 @@ Punto de estado. Es decorativo salvo que reciba `label`; si no, pon el estado en
 Tabla densa con scroll horizontal propio.
 - Import: `import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFoot } from "@/components/ui/table";`
 - Props: `Table` recibe `footer?` y `wrapClassName?`; `TableRow` recibe `selected?`, que pone `data-selected`, e `interactiva?` (por defecto `false`); `TableHead` y `TableCell` reciben `align`: `start | num` y `wrap`: `boolean`.
-- **Renglón clicable** (`interactiva`): la fila lleva `cursor-pointer` y hover, y un clic en cualquier parte se reenvía a su primer botón o enlace, que sigue siendo el único tab stop (Enter y Space funcionan). No se reenvía si el clic cae en otro control o si deja texto seleccionado (para poder copiar el id). Sin *stretched link*: WebKit puede no tomar el `<tr>` como contenedor y el overlay abriría otra fila. Así van las filas de Partidas (también las en curso).
+- **Renglón clicable** (`interactiva`): la fila lleva `cursor-pointer` y hover, y un clic en cualquier parte se reenvía a su primer botón o enlace, que sigue siendo el único tab stop (Enter y Space funcionan). No se reenvía si el clic cae en otro control o si deja texto seleccionado (para poder copiar el id). Sin *stretched link*: WebKit puede no tomar el `<tr>` como contenedor y el overlay abriría otra fila. Así van las filas de Historial (también las en curso).
 - Referencia: `.table-wrap`, `.table`, `.num` y `.wrap`.
 ```tsx
 <Table>
@@ -257,7 +272,7 @@ Estado vacío, de error o sin conexión.
 - Props: `title`, `children?` (el texto), `icon?` (por defecto Inbox) y `action?`.
 - Referencia: `.empty`.
 ```tsx
-<EmptyState title="Sin partidas todavía"><CopyCommand command="make partida E=1v1_basico" /></EmptyState>
+<EmptyState title="Sin partidas todavía" action={<Button variant="primary" size="sm">Ir a Escenarios</Button>}>Elige un escenario, configúralo y lánzalo desde la página Escenarios.</EmptyState>
 ```
 
 ### VerifiedBadge
@@ -307,7 +322,7 @@ Barra superior: título de la app y acciones (en una partida, «Eventos JSON»; 
 ```
 
 ### Rail
-Riel de navegación: Partidas, Escenarios, Agentes y Sandbox. Por debajo de 760 px se vuelve una fila que hace wrap.
+Riel de navegación: Historial, Lanzar, Definiciones y Estado. Por debajo de 760 px se vuelve una fila que hace wrap.
 - Import: `import { Rail, RailButton, railButtonVariants } from "@/components/ui/rail";`
 - Props: `RailButton` recibe `label` (obligatorio), `current?` (`aria-current="page"`) y `layout`: `labeled | icon` (por defecto `labeled`, icono y texto como en la 3.0; `icon` es el cuadro de 32 px con el texto solo en `aria-label` y `title`).
 - Referencia: `.rail`, `.rail__btn` y `.v3-shell .rail__btn`.
@@ -343,10 +358,11 @@ Franja del paso «Resultado» de la partida (nunca en la barra superior). De izq
 ```
 
 ### AgentCard, SourceFold y FunctionList
-Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en azul), datos en `KeyValue` y, debajo, sus funciones, el prompt y los archivos de origen plegados.
-- Import: `import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";`
+Tarjeta de un agente en la página Definiciones: equipo, nombre y tipo («LLM» en azul), datos en `KeyValue` y, debajo, sus funciones, el prompt y los archivos de origen plegados.
+- Import: `import { AgentCard, FunctionList, ParamTable, SourceFold } from "@/components/arena/agent-card";`
 - Props de `AgentCard`: las de `<div>` (su `id` es el destino de «Ver definición →»; es enfocable con `tabIndex={-1}`), más `team`, `name`, `type?`, `items` (como `KeyValue`) y `summary?` (`{ que, porque, como }`: tres renglones «Qué hace», «Por qué», «Cómo» en un `<dl>`, arriba de los datos; sin ella la tarjeta no cambia); `children` va debajo.
 - `SourceFold` es un `<details>` con `summary`, `path?` (en gris; sin él, el `summary` va solo), `text` (copiado literal, en mono con wrap; vacío, no se pinta) y `children?` (van antes del texto).
+- `ParamTable` (`nombre`, `parametros`) es esa tabla sola; la usa también el formulario de lanzamiento en el pliegue «Parámetros» de cada herramienta o acción.
 - `FunctionList` recibe `title` («Acciones» o «Herramientas») e `items` (`FuncionApi[]` de `@/lib/api`: `nombre`, `descripcion`, `parametros?`, `definicion?`, `fuente?`). Cada función muestra su nombre (mono) y su descripción siempre; si trae schema o código es un `SourceFold` que, al desplegarse, muestra los parámetros como tabla compacta (Parámetro · Tipo · Valores · Req., con `filasDeSchema` de `@/lib/funciones`: `object` con `properties`, `enum`, `const`, `required`, `type` en lista y `array` con `items`), la `fuente` y el código de `definicion`.
 - Referencia: `.v3-ag`, `details.v3-fold` y `.pa2-code.v3-prompt`.
 ```tsx
@@ -373,7 +389,7 @@ Panel derecho de la partida: solo el evento elegido (lo que cambia con la selecc
 ### IdeShell y Canvas
 Marco de la app: barra superior, riel de 124 px y la pantalla: canvas arriba y, debajo, el panel inferior con la consola y, a su derecha, el inspector de 280 px (solo a la altura del panel, no junto al canvas). `Canvas` es el fondo punteado.
 - Import: `import { IdeShell, Canvas } from "@/components/arena/ide-shell";`
-- Props de `IdeShell`: `topbar?`, `rail`, `children` (el canvas), `console?` e `inspector?` (un `<aside>`, como `Inspector`). Sin inspector la pantalla es de una columna (Partidas, Escenarios, Agentes, Sandbox, Resultado final).
+- Props de `IdeShell`: `topbar?`, `rail`, `children` (el canvas), `console?` e `inspector?` (un `<aside>`, como `Inspector`). Sin inspector la pantalla es de una columna (Historial, Lanzar, Definiciones, Estado, Resultado final).
 - A 1100 px o menos el inspector baja debajo de la consola; a 760 px o menos el riel se vuelve una fila arriba.
 - Referencia: `.pa-shell.v3-shell`, `.v3-screen`, `.v3-screen--solo` y `.canvas`.
 ```tsx

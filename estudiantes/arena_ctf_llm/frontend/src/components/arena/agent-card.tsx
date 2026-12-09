@@ -29,6 +29,31 @@ export function SourceFold({ summary, path, text, className, children }: {
   );
 }
 
+/** The parameters of a function as a compact table (Parámetro · Tipo · Valores · Req.), from its
+ *  JSON Schema (`filasDeSchema`); nothing when the schema has no properties. */
+export function ParamTable({ nombre, parametros }: { nombre: string; parametros?: unknown }) {
+  const filas = filasDeSchema(parametros);
+  if (!filas.length) return null;
+  return (
+    <Table>
+      <caption className="sr-only">Parámetros de {nombre}</caption>
+      <TableHeader>
+        <tr><TableHead>Parámetro</TableHead><TableHead>Tipo</TableHead><TableHead>Valores</TableHead><TableHead>Req.</TableHead></tr>
+      </TableHeader>
+      <TableBody>
+        {filas.map((p) => (
+          <TableRow key={p.nombre}>
+            <TableCell className="font-mono">{p.nombre}</TableCell>
+            <TableCell className="font-mono">{p.tipo}</TableCell>
+            <TableCell wrap className="font-mono">{p.valores || "—"}</TableCell>
+            <TableCell>{p.requerido ? "sí" : "no"}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 /** The functions of an agent (actions or tools): name (mono) and description always visible;
  *  folded, the parameters (from the JSON Schema) and the code that runs it. */
 export function FunctionList({ title, items, className }: { title: React.ReactNode; items: FuncionApi[]; className?: string }) {
@@ -51,24 +76,7 @@ export function FunctionList({ title, items, className }: { title: React.ReactNo
               ) : (
                 <SourceFold summary={cabeza} text={f.definicion ?? ""}>
                   <div className="grid gap-2 mb-2 min-w-0">
-                  {filas.length > 0 && (
-                    <Table>
-                      <caption className="sr-only">Parámetros de {f.nombre}</caption>
-                      <TableHeader>
-                        <tr><TableHead>Parámetro</TableHead><TableHead>Tipo</TableHead><TableHead>Valores</TableHead><TableHead>Req.</TableHead></tr>
-                      </TableHeader>
-                      <TableBody>
-                        {filas.map((p) => (
-                          <TableRow key={p.nombre}>
-                            <TableCell className="font-mono">{p.nombre}</TableCell>
-                            <TableCell className="font-mono">{p.tipo}</TableCell>
-                            <TableCell wrap className="font-mono">{p.valores || "—"}</TableCell>
-                            <TableCell>{p.requerido ? "sí" : "no"}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
+                  <ParamTable nombre={f.nombre} parametros={f.parametros} />
                   {f.fuente && <code className="bg-transparent p-0 font-mono text-2xs text-text-3 wrap-anywhere">{f.fuente}</code>}
                   </div>
                 </SourceFold>

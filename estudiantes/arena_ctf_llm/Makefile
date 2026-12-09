@@ -61,7 +61,7 @@ partidas:
 	@$(COMPOSE) exec -T panel python -c 'import json,panel; print(json.dumps(panel.partidas(), indent=2))'
 
 test:
-	@$(COMPOSE) run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py pruebas_red.py
+	@$(COMPOSE) run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py pruebas_red.py pruebas_lanzador.py ctf_ad/test_runtime.py
 
 exportar:
 	@mkdir -p web/public/data
