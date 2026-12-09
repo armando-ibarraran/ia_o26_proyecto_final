@@ -13,7 +13,7 @@ help:  ## Lista los comandos
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 preflight:  ## Revisa GPU, Docker, memoria y disco del host
-	ifeq ($(OS),Windows_NT)
+ifeq ($(OS),Windows_NT)
 	@powershell.exe -NoProfile -Command "& ([ScriptBlock]::Create((Get-Content scripts/preflight.ps1 -Raw)))"
 else
 	@bash scripts/preflight.sh
