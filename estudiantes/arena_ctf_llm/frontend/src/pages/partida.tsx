@@ -401,14 +401,11 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
             ))}
           </Gantt>
         )}
-        <details className="text-sm text-text-2 min-w-0">
-          <summary className="cursor-pointer w-fit max-md:min-h-11">Leyenda</summary>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 m-0 mt-1 p-0 list-none">
-            {linea.leyenda.map((c) => (
-              <li key={c.texto} className="flex items-center gap-1.5"><GanttGlyph forma={c.forma} tone={c.tone} />{c.texto}</li>
-            ))}
-          </ul>
-        </details>
+        <ul aria-label="Leyenda del timeline" className="flex flex-wrap gap-x-4 gap-y-1 m-0 p-0 list-none text-sm text-text-2 min-w-0">
+          {linea.leyenda.map((c) => (
+            <li key={c.texto} className="flex items-center gap-1.5"><GanttGlyph forma={c.forma} tone={c.tone} />{c.texto}</li>
+          ))}
+        </ul>
       </div>
       <h2 className="m-0 px-3 pt-2 text-sm font-semibold text-text-2">Eventos ({lineas.length < ev.length ? `${lineas.length} de ${ev.length}` : ev.length})</h2>
       <ConsoleBody ref={body} role="region" aria-label="Eventos de la partida" tabIndex={0}>

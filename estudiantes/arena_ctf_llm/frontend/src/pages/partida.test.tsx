@@ -51,10 +51,11 @@ describe("Partida · Repetición", () => {
     expect(fila).toContainElement(vivo);
   });
 
-  it("la leyenda del Gantt va plegada; Reglas y Fidelidad van en «Reglas y datos», fuera del inspector", async () => {
+  it("la leyenda del Gantt siempre se ve, sin título; Reglas y Fidelidad van en «Reglas y datos», fuera del inspector", async () => {
     render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
-    const leyenda = (await screen.findByText("Leyenda")).closest("details")!;
-    expect(leyenda).not.toHaveAttribute("open");
+    const leyenda = await screen.findByRole("list", { name: "Leyenda del timeline" });
+    expect(leyenda.closest("details")).toBeNull();
+    expect(screen.queryByText("Leyenda")).not.toBeInTheDocument();
     expect(document.getElementById("fid")).toHaveTextContent(/versión anterior \(notas_attack_defense, ad-1\.0\)/);
     const inspector = screen.getByRole("complementary", { name: "Evento seleccionado" });
     expect(inspector).not.toContainElement(document.getElementById("fid"));
