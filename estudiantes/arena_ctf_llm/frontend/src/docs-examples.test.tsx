@@ -359,7 +359,8 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     void sel; void setSel; void t; void setT;
     return (
       <>
-<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}>
+<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}
+  summary={{ que: "Ataca el portal de azul.", porque: "Cada captura vale 10 puntos.", como: "Elige una acción por turno." }}>
   <FunctionList title="Acciones" items={[{ nombre: "capturar", descripcion: "Presenta valor como bandera del rival; el árbitro la verifica.",
     parametros: { type: "object", properties: { valor: { type: "string" } }, required: ["valor"] }, definicion: "def run(task): …" }]} />
   <SourceFold summary="Prompt de sistema" path="ctf_ad/roles/rojo.md" text="Eres ROJO: atacante de una red de operaciones CTF local." />

@@ -50,7 +50,7 @@ export const ESCENARIOS: Record<Familia, FichaEscenario> = {
   focos: {
     n: "Cuatro focos",
     ids: "cuatro_focos",
-    que: "Tres investigadores atienden cuatro incidentes en 120 s.",
+    que: "Tres investigadores atienden cuatro focos en 120 s.",
     rojo: "Trazas fijas de incidentes, no es un agente (0 tokens). Gana si un incidente avanza o si el azul corta tráfico legítimo.",
     azul: "Elige la acción de cada foco.",
     rolCorto: { rojo: "Trazas fijas, sin modelo", azul: "Elige la acción de cada foco" },

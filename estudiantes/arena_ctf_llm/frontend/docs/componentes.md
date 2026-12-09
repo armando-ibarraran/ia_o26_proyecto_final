@@ -345,12 +345,13 @@ Franja del paso «Resultado» de la partida (nunca en la barra superior). De izq
 ### AgentCard, SourceFold y FunctionList
 Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en azul), datos en `KeyValue` y, debajo, sus funciones, el prompt y los archivos de origen plegados.
 - Import: `import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";`
-- Props de `AgentCard`: las de `<div>` (su `id` es el destino de «Ver definición →»; es enfocable con `tabIndex={-1}`), más `team`, `name`, `type?` e `items` (como `KeyValue`); `children` va debajo.
+- Props de `AgentCard`: las de `<div>` (su `id` es el destino de «Ver definición →»; es enfocable con `tabIndex={-1}`), más `team`, `name`, `type?`, `items` (como `KeyValue`) y `summary?` (`{ que, porque, como }`: tres renglones «Qué hace», «Por qué», «Cómo» en un `<dl>`, arriba de los datos; sin ella la tarjeta no cambia); `children` va debajo.
 - `SourceFold` es un `<details>` con `summary`, `path?` (en gris; sin él, el `summary` va solo), `text` (copiado literal, en mono con wrap; vacío, no se pinta) y `children?` (van antes del texto).
 - `FunctionList` recibe `title` («Acciones» o «Herramientas») e `items` (`FuncionApi[]` de `@/lib/api`: `nombre`, `descripcion`, `parametros?`, `definicion?`, `fuente?`). Cada función muestra su nombre (mono) y su descripción siempre; si trae schema o código es un `SourceFold` que, al desplegarse, muestra los parámetros como tabla compacta (Parámetro · Tipo · Valores · Req., con `filasDeSchema` de `@/lib/funciones`: `object` con `properties`, `enum`, `const`, `required`, `type` en lista y `array` con `items`), la `fuente` y el código de `definicion`.
 - Referencia: `.v3-ag`, `details.v3-fold` y `.pa2-code.v3-prompt`.
 ```tsx
-<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}>
+<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}
+  summary={{ que: "Ataca el portal de azul.", porque: "Cada captura vale 10 puntos.", como: "Elige una acción por turno." }}>
   <FunctionList title="Acciones" items={[{ nombre: "capturar", descripcion: "Presenta valor como bandera del rival; el árbitro la verifica.",
     parametros: { type: "object", properties: { valor: { type: "string" } }, required: ["valor"] }, definicion: "def run(task): …" }]} />
   <SourceFold summary="Prompt de sistema" path="ctf_ad/roles/rojo.md" text="Eres ROJO: atacante de una red de operaciones CTF local." />
