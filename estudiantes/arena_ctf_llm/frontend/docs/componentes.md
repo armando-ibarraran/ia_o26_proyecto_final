@@ -38,12 +38,12 @@ Lista desplegable (Radix): teclado, typeahead y portal. Se usa en los filtros de
 Elegir una opción entre pocas (velocidad del reproductor, modo Replay / En vivo). Usa `role="group"`; cada opción tiene `aria-pressed`; las flechas, Home y End mueven y eligen.
 - Import: `import { SegmentedControl } from "@/components/ui/segmented-control";`
 - Props: `options: { value, label, ariaLabel?, disabled?, title?, describedBy? }[]`, `value?`, `defaultValue?`, `onValueChange?`, y `aria-label` o `aria-labelledby`.
-- Una opción `disabled` lleva `aria-disabled`: sigue enfocable para que se lea su motivo (`title` y `describedBy`, el id del texto que lo explica), pero nunca se elige. Así va «En vivo» en una partida terminada.
+- Una opción `disabled` lleva `aria-disabled`: sigue enfocable para que se lea su motivo (`title` y `describedBy`, el id del texto que lo explica; ese texto puede ir `hidden`), pero nunca se elige. Así va «En vivo» en una partida terminada, sin texto visible.
 - Referencia: `.seg`, `.seg__opt` y `.seg__opt[aria-disabled]`.
 ```tsx
 <SegmentedControl aria-label="Modo de la partida" value="replay"
   options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "La partida ya terminó", describedBy: "live-why" }]} />
-<span id="live-why">La partida ya terminó</span>
+<span id="live-why" hidden>La partida ya terminó</span>
 ```
 
 ### ThemeSelect
@@ -88,7 +88,7 @@ Chip de origen del dato. «real» (verde) viene del panel; cualquier otro texto,
 ### ChainSeal
 Sello de la cadena SHA-256 de eventos, tal como lo dijo el panel (el cliente no la recalcula): `GET /eventos` 200 → íntegra, 409 → rota; sin panel, o si el panel no pudo entregar los eventos → sin verificar.
 - Import: `import { ChainSeal, SEAL_TEXT, type SealState } from "@/components/ui/seal";`
-- Props: `state`: `ok | broken | pending` (textos «✓ Cadena íntegra», «✗ Cadena rota (409)» y «… Sin verificar»), `hash?` (el `hash_final`; con `ok` muestra sus 8 primeros caracteres) y `why?` (reemplaza la explicación del `title`). Tiene `role="status"`. `SEAL_TEXT` da el texto y la explicación de cada estado.
+- Props: `state`: `ok | broken | pending` (textos «Cadena íntegra», «Cadena rota (409)» y «Sin verificar», precedidos de lucide `Check`, `X` o `CircleDashed` con `aria-hidden`), `hash?` (el `hash_final`; con `ok` muestra sus 8 primeros caracteres) y `why?` (reemplaza la explicación del `title`). Tiene `role="status"`. `SEAL_TEXT` da el texto y la explicación de cada estado.
 - Referencia: `.v3-seal`, `--broken` y `--pending`.
 ```tsx
 <ChainSeal state="ok" hash="179d260cae3788edb8607fb46706fffe7b68ad315378e5415be37ec87ea7d782" />
@@ -126,7 +126,8 @@ Punto de estado. Es decorativo salvo que reciba `label`; si no, pon el estado en
 ### Table
 Tabla densa con scroll horizontal propio.
 - Import: `import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFoot } from "@/components/ui/table";`
-- Props: `Table` recibe `footer?` y `wrapClassName?`; `TableRow` recibe `selected?`, que pone `data-selected`; `TableHead` y `TableCell` reciben `align`: `start | num` y `wrap`: `boolean`.
+- Props: `Table` recibe `footer?` y `wrapClassName?`; `TableRow` recibe `selected?`, que pone `data-selected`, e `interactiva?` (por defecto `false`); `TableHead` y `TableCell` reciben `align`: `start | num` y `wrap`: `boolean`.
+- **Renglón clicable** (`interactiva`): la fila lleva `cursor-pointer` y hover, y un clic en cualquier parte se reenvía a su primer botón o enlace, que sigue siendo el único tab stop (Enter y Space funcionan). No se reenvía si el clic cae en otro control o si deja texto seleccionado (para poder copiar el id). Sin *stretched link*: WebKit puede no tomar el `<tr>` como contenedor y el overlay abriría otra fila. Así van las filas de Partidas (también las en curso).
 - Referencia: `.table-wrap`, `.table`, `.num` y `.wrap`.
 ```tsx
 <Table>
@@ -169,7 +170,7 @@ Pares propiedad–valor.
 ```
 
 ### Console y EventLine
-Consola de la partida: «④ Todos los eventos», con filtros «Quién» y «Tipo» y un sobre por evento.
+Consola de la partida: «Todos los eventos», con filtros «Quién» y «Tipo» y un sobre por evento.
 - Import: `import { Console, ConsoleHead, ConsoleFilters, ConsoleBody, EventLine } from "@/components/ui/console";`
 - `ConsoleFilters` agrupa los pares etiqueta + `Select`. `ConsoleBody` hace scroll propio; dale `role="region"`, `aria-label` y `tabIndex={0}`.
 - Props de `EventLine` (el sobre de evento, un `<button>`):
@@ -182,7 +183,7 @@ Consola de la partida: «④ Todos los eventos», con filtros «Quién» y «Tip
 ```tsx
 <Console>
   <ConsoleHead>
-    <h2>④ Todos los eventos (12 de 71)</h2>
+    <h2>Todos los eventos (12 de 71)</h2>
     <ConsoleFilters><label htmlFor="f-q">Quién</label><Select defaultValue="todos"><SelectTrigger id="f-q" width="auto"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">todos</SelectItem></SelectContent></Select></ConsoleFilters>
   </ConsoleHead>
   <ConsoleBody role="region" aria-label="Eventos de la partida" tabIndex={0}>
@@ -194,12 +195,14 @@ Consola de la partida: «④ Todos los eventos», con filtros «Quién» y «Tip
 
 ### Gantt
 Línea de tiempo en segundos (en la mesa de ayuda, en turnos). Las posiciones son porcentajes de 0 a 100: `at = t / máximo · 100`.
-- Import: `import { Gantt, GanttRow, GanttBar, GanttMark, GanttCursor } from "@/components/ui/gantt";`
+- Import: `import { Gantt, GanttRow, GanttBar, GanttMark, GanttGlyph, GanttCursor, GANTT_FORMAS } from "@/components/ui/gantt";`
 - Props:
   - `Gantt`: `scale: string[]` y `spread`: `between | around` (por defecto `between`; `around` centra una etiqueta por turno).
   - `GanttRow`: `label` (normalmente `TeamSquare` + texto).
   - `GanttBar`: `start`, `width` y `tone` (`blue | gray | purple`): las rondas del árbitro alternan gris y morado; una investigación es morada.
-  - `GanttMark`: `at`, `symbol`, `label` (obligatorio: nombre accesible y `title`), `tone` (`flag` ámbar ★, `hit` rojo ⚑, `def` morado ◆, `sim` gris ✗, `msg` azul • ✉ ▸, `ok` verde ✓ ■, `err` rojo ✕, `ref` gris │), `future?` (después del cursor: atenuada), `current?` (el evento abierto: contorno de acento) y `onClick?` (con él es un `<button>`).
+  - `GanttMark`: `at`, `forma`, `label` (obligatorio: nombre accesible y `title`), `tone` (el color: `flag` ámbar, `hit` rojo, `def` morado, `sim` gris, `msg` azul, `ok` verde, `err` rojo, `ref` gris), `future?` (después del cursor: atenuada), `current?` (el evento abierto: contorno de acento) y `onClick?` (con él es un `<button>`). Va centrada en el carril, en una caja de `size-3.5`, sin texto.
+  - `forma` (variante del `cva`, por defecto `punto`): `punto`, `rombo` (lleno), `rombo-vacio`, `cuadrado` (contorno), `barra` (línea vertical), `fin` (cuadrado lleno), y `ok`, `caido` y `error`, que son lucide `Check`/`X` de 12 px sobre un disco `surface`. Las formas de CSS llevan un halo `ring-surface` para leerse sobre las barras. `GANTT_FORMAS` las lista.
+  - `GanttGlyph`: `forma` y `tone`, la forma sola y decorativa (`aria-hidden`) para la leyenda, junto a su texto.
   - `GanttCursor`: `at`. La línea de acento de 2 px del reproductor; va en cada fila.
 - Tiene su propio scroll horizontal: por dentro mide al menos 600 px, pero nunca ensancha a su contenedor.
 - Referencia: `.gantt`, `__bar`, `__mark`, `.v3-cur`, `.v3-fut`, `.v3-now` y `.v3-scale--mid`.
@@ -211,9 +214,9 @@ Línea de tiempo en segundos (en la mesa de ayuda, en turnos). Las posiciones so
   </GanttRow>
   <GanttRow label={<><TeamSquare team="rojo" />Rojo</>}>
     <GanttCursor at={60} />
-    <GanttMark at={6.2} symbol="★" tone="flag" label="s 1.86 · rojo · capturar · bandera aceptada" current onClick={() => setSel(12)} />
-    <GanttMark at={56} symbol="★" tone="flag" label="s 16.82 · rojo · capturar · bandera aceptada" />
-    <GanttMark at={70} symbol="•" tone="msg" label="s 21.0 · rojo · leer → 200" future />
+    <GanttMark at={6.2} forma="rombo" tone="flag" label="s 1.86 · rojo · capturar · bandera aceptada" current onClick={() => setSel(12)} />
+    <GanttMark at={56} forma="rombo" tone="flag" label="s 16.82 · rojo · capturar · bandera aceptada" />
+    <GanttMark at={70} forma="punto" tone="msg" label="s 21.0 · rojo · leer → 200" future />
   </GanttRow>
 </Gantt>
 ```
@@ -222,7 +225,7 @@ Línea de tiempo en segundos (en la mesa de ayuda, en turnos). Las posiciones so
 Reproductor de la partida: un solo estado, `t` (segundo o turno), manda en el marcador, las tarjetas, la línea de tiempo, la consola y el inspector.
 - Import: `import { Player, usePlayback, clockText } from "@/components/ui/player";`
 - `usePlayback(dur, vivo?)` devuelve `{ t, playing, speed, setSpeed, seek, toggle, restart, sigue, ahora, soltar }`. Empieza en `t = dur` (la partida terminada), avanza cada 100 ms a `speed` (1×, 4× o 16×) y se detiene en `dur`; `seek(t)` pausa y fija `t`. Con `vivo`, `dur` es «ahora» y crece con cada evento: mientras `sigue`, `t` lo acompaña; retroceder, pausar, reiniciar o `soltar()` deja de seguir y `ahora()` vuelve.
-- Props de `Player`: `t`, `dur`, `unit` (`segundo | turno`), `playing`, `speed` y los manejadores `onSeek`, `onToggle`, `onRestart`, `onSpeed`, `onPrev` y `onNext`. Opcionales: `live` (el reloj añade «(ahora)») y `onNow` (muestra «Ir a ahora»; pásalo solo cuando `t` va detrás).
+- Props de `Player`: `t`, `dur`, `unit` (`segundo | turno`), `playing`, `speed` y los manejadores `onSeek`, `onToggle`, `onRestart`, `onSpeed`, `onPrev` y `onNext`. Opcionales: `live` (el reloj añade «(ahora)»), `onNow` (muestra «Ir a ahora»; pásalo solo cuando `t` va detrás) y `end` (va a la derecha de la fila de controles; en la partida, el modo Replay / En vivo).
 - Trae ⏮ «Ir al inicio», ◀ «Evento anterior», ▶/⏸ «Reproducir»/«Pausar», ▶ «Evento siguiente» (botones con nombre), la velocidad (`SegmentedControl`), el reloj («12.0/30.0 s» o «turno 2/3»), «Reproducir desde el inicio» y un `input range` con `aria-label` y `aria-valuetext`.
 - Referencia: `.v3-play`, `.v3-clock` y `.v3-range`.
 ```tsx
@@ -260,11 +263,11 @@ Estado vacío, de error o sin conexión.
 ### VerifiedBadge
 Insignia de verificación del árbitro u oráculo: capturas aceptadas y rechazadas, tareas resueltas, diagnósticos.
 - Import: `import { VerifiedBadge } from "@/components/ui/verified-badge";`
-- Props: `status`: `verified | pending | rejected` y `children?`, que reemplaza el texto por defecto («✓ verificado por oráculo», «… sin verificar · no cuenta», «✗ rechazado»).
+- Props: `status`: `verified | pending | rejected` y `children?`, que reemplaza el texto por defecto («verificado por oráculo», «sin verificar · no cuenta», «rechazado»). El ícono del estado (lucide `Check`, `CircleDashed` o `X`, `aria-hidden`) siempre va antes; `children` es solo el texto, sin ✓/✗.
 - Referencia: `.badge-verified` y `--rejected`.
 ```tsx
-<VerifiedBadge>✓ 2 aceptadas</VerifiedBadge>
-<VerifiedBadge status="rejected">✗ 9 rechazadas</VerifiedBadge>
+<VerifiedBadge>2 aceptadas</VerifiedBadge>
+<VerifiedBadge status="rejected">9 rechazadas</VerifiedBadge>
 ```
 
 ### AsiPill
@@ -315,7 +318,7 @@ Riel de navegación: Partidas, Escenarios, Agentes y Sandbox. Por debajo de 760 
 ## Arena (`src/components/arena/`)
 
 ### MatchStrip y StripItem
-Franja «① Marcador en este momento», arriba de las columnas (nunca en la barra superior). De izquierda a derecha: escenario (con su `OriginChip`), resultado, puntaje (con «parcial» antes del final y el desglose al final) y el sello de la cadena; a la derecha, `end` (el modo Replay / En vivo).
+Franja del paso «Resultado» de la partida (nunca en la barra superior). De izquierda a derecha: escenario (con su `OriginChip`), ganador, puntaje (con «parcial» antes del final; el desglose va solo como `title`, no visible) y el sello de la cadena; a la derecha, `end` (en vivo, `LivePill`). El modo Replay / En vivo va en el `end` de `Player`.
 - Import: `import { MatchStrip, StripItem } from "@/components/arena/match-strip";`
 - Props: `MatchStrip` recibe `children` (los `StripItem`) y `end?`; es un `role="group"` llamado «Resultado». `StripItem` recibe `k` (la llave en mayúsculas) y `children`.
 - Referencia: `.pa2-strip`, `__item`, `__k`, `__v` y `__end`.
@@ -328,9 +331,9 @@ Franja «① Marcador en este momento», arriba de las columnas (nunca en la bar
 ```
 
 ### Lanes y Lane
-«② Qué hizo cada equipo»: dos columnas ROJO | AZUL con 2–3 tarjetas por escenario. A 760 px o menos se apilan.
+«Qué hizo cada equipo»: dos columnas ROJO | AZUL con una tarjeta por equipo: sus métricas en una fila que hace wrap (llave pequeña en mayúsculas sobre el valor; lo que mide va en el `<abbr title>` de la llave, sin subtítulo visible). A 760 px o menos se apilan.
 - Import: `import { Lanes, Lane } from "@/components/arena/lanes";`
-- Props: `Lanes` recibe las de `<div>`. `Lane` recibe `team`: `rojo | azul` (pone el cuadro, el nombre y el nombre accesible del grupo), `tokens?` (pill con contorno), `role?` (qué busca el equipo, en una línea) y `action?` (el «Ver definición →»).
+- Props: `Lanes` recibe las de `<div>`. `Lane` recibe `team`: `rojo | azul` (pone el cuadro, el nombre y el nombre accesible del grupo), `tokens?` (pill con contorno), `role?` (qué busca el equipo, en una frase corta; en la partida es `rolCorto` dentro de un `<abbr title>` con la frase completa) y `action?` (el «Ver definición →»).
 - Referencia: `.v3-duo`, `.pa-lane`, `__head`, `.pa-lane__count` y `.v3-rol`.
 ```tsx
 <Lanes>
@@ -339,14 +342,17 @@ Franja «① Marcador en este momento», arriba de las columnas (nunca en la bar
 </Lanes>
 ```
 
-### AgentCard y SourceFold
-Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en azul), datos en `KeyValue` y, debajo, el prompt y los archivos de origen plegados.
-- Import: `import { AgentCard, SourceFold } from "@/components/arena/agent-card";`
+### AgentCard, SourceFold y FunctionList
+Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en azul), datos en `KeyValue` y, debajo, sus funciones, el prompt y los archivos de origen plegados.
+- Import: `import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";`
 - Props de `AgentCard`: las de `<div>` (su `id` es el destino de «Ver definición →»; es enfocable con `tabIndex={-1}`), más `team`, `name`, `type?` e `items` (como `KeyValue`); `children` va debajo.
-- `SourceFold` es un `<details>` con `summary`, `path` (en gris) y `text` (copiado literal, en mono con wrap).
+- `SourceFold` es un `<details>` con `summary`, `path?` (en gris; sin él, el `summary` va solo), `text` (copiado literal, en mono con wrap; vacío, no se pinta) y `children?` (van antes del texto).
+- `FunctionList` recibe `title` («Acciones» o «Herramientas») e `items` (`FuncionApi[]` de `@/lib/api`: `nombre`, `descripcion`, `parametros?`, `definicion?`, `fuente?`). Cada función muestra su nombre (mono) y su descripción siempre; si trae schema o código es un `SourceFold` que, al desplegarse, muestra los parámetros como tabla compacta (Parámetro · Tipo · Valores · Req., con `filasDeSchema` de `@/lib/funciones`: `object` con `properties`, `enum`, `const`, `required`, `type` en lista y `array` con `items`), la `fuente` y el código de `definicion`.
 - Referencia: `.v3-ag`, `details.v3-fold` y `.pa2-code.v3-prompt`.
 ```tsx
 <AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}>
+  <FunctionList title="Acciones" items={[{ nombre: "capturar", descripcion: "Presenta valor como bandera del rival; el árbitro la verifica.",
+    parametros: { type: "object", properties: { valor: { type: "string" } }, required: ["valor"] }, definicion: "def run(task): …" }]} />
   <SourceFold summary="Prompt de sistema" path="ctf_ad/roles/rojo.md" text="Eres ROJO: atacante de una red de operaciones CTF local." />
 </AgentCard>
 ```

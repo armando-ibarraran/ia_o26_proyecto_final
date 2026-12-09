@@ -43,12 +43,6 @@ export function useRuta(): Ruta {
 }
 
 const GLOS = {
-  SLA: "acuerdo de servicio: 1 punto por cada prueba de disponibilidad superada",
-  checker: "prueba automática que cada 2 s comprueba si el servicio responde",
-  SSE: "Server-Sent Events: streaming de eventos del servidor al navegador",
-  ASI: "riesgo del OWASP Top 10 para aplicaciones agénticas",
-  trazas: "tráfico fijo que manda el rojo, igual en cada partida",
-  focos: "los cuatro incidentes que investiga el azul",
   tok: "tokens del modelo de lenguaje",
   cadena: "cada evento guarda el SHA-256 del anterior; si alguien lo cambia, la cadena se rompe",
 } as const;

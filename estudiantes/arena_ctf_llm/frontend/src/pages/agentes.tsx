@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AgentCard, SourceFold } from "@/components/arena/agent-card";
+import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";
 import { Canvas } from "@/components/arena/ide-shell";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { PageHead } from "@/components/ui/page-head";
@@ -8,6 +8,7 @@ import { ARCHIVOS } from "@/data/archivos";
 import { ESCENARIOS } from "@/data/escenarios";
 import { escenarios, type AgenteApi, type Escenario } from "@/lib/api";
 import { nf, type Familia } from "@/lib/eventos";
+import { funcionesAD } from "@/lib/funciones";
 import { useApi } from "@/lib/use-api";
 import { Cargando, ErrorPanel } from "./comun";
 import { Marco } from "./marco";
@@ -96,12 +97,15 @@ function GrupoApi({ G, esc }: { G: GrupoAgentes; esc: Escenario[] }) {
             : "no usa modelo"]);
           if (Object.keys(a.parametros).length) items.push(["Parámetros", <Mono>{pares(a.parametros)}</Mono>]);
           if (Object.keys(a.limites).length) items.push(["Límites", limites(a.limites)]);
-          if (a.acciones) items.push(["Acciones", <Mono>{a.acciones.join(" · ")}</Mono>]);
-          if (a.herramientas) items.push(["Herramientas", <Mono>{a.herramientas.join(" · ")}</Mono>]);
+          // with `funciones` (panel) the names become a list below, with description, parameters and code
+          const fs = a.funciones?.length ? a.funciones : null;
+          if (a.acciones && !fs) items.push(["Acciones", <Mono>{a.acciones.join(" · ")}</Mono>]);
+          if (a.herramientas && !fs) items.push(["Herramientas", <Mono>{a.herramientas.join(" · ")}</Mono>]);
           items.push(["Escenarios", <Mono>{v.en.join(" · ")}</Mono>]);
           return (
             <AgentCard key={v.en.join() + a.equipo} id={primera.has(v) ? `ag-${G.k}-${a.equipo}` : undefined} team={a.equipo}
               name={nombre} type={TIPO[a.tipo]} items={items}>
+              {fs && <FunctionList title={a.herramientas ? "Herramientas" : "Acciones"} items={fs} />}
               {a.prompt != null
                 ? <SourceFold summary={a.tipo === "llm" ? "Prompt de sistema" : "Definición"} path={a.fuente} text={a.prompt} />
                 : <Tec>fuente: {a.fuente}</Tec>}
@@ -114,8 +118,10 @@ function GrupoApi({ G, esc }: { G: GrupoAgentes; esc: Escenario[] }) {
   );
 }
 
-/** Literal copy of the backend files (src/data), used when the panel does not answer. */
+/** Literal copy of the backend files (src/data), used when the panel does not answer. Attack-defense
+ *  rebuilds its functions from runtime_agent.py; the others keep only the names (no data to show). */
 function Estatica() {
+  const fsAD = funcionesAD(ARCHIVOS["ctf_ad/runtime_agent.py"]);
   return (
     <>
       {AGENTES.map((G) => (
@@ -123,20 +129,25 @@ function Estatica() {
           <h2 id={`ag-${G.k}`} tabIndex={-1} className="m-0 mt-1 text-sm font-semibold text-text-2 scroll-mt-16">{G.n}</h2>
           {G.aviso && <p className="m-0 text-sm text-text-2">{G.aviso}</p>}
           <div className="grid grid-cols-2 gap-3 items-start min-w-0 max-md:grid-cols-1">
-            {G.ag.map((A) => (
-              <AgentCard key={A.eq} id={`ag-${G.k}-${A.eq}`} team={A.eq} name={A.n} type={A.tipo}
-                items={A.datos.map((d) => [d.k, d.tec ? <span>{d.v}<Tec>{d.tec}</Tec></span> : d.mono ? <span className="font-mono text-sm">{d.v}</span> : d.v])}>
-                {A.ejemplo && (
-                  <>
-                    <span className="text-2xs font-semibold text-text-3 uppercase tracking-caps">Ejemplo emitido</span>
-                    <pre className="m-0 px-3 py-2.5 whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal">{ARCHIVOS[A.ejemplo]}</pre>
-                    <Tec>{A.ejemplo}</Tec>
-                  </>
-                )}
-                {A.prompt && <SourceFold summary={A.prompt.titulo} path={A.prompt.ruta} text={ARCHIVOS[A.prompt.ruta]} />}
-                {A.fuentes?.map((f) => <SourceFold key={f} summary="Archivo" path={f} text={ARCHIVOS[f]} />)}
-              </AgentCard>
-            ))}
+            {G.ag.map((A) => {
+              const fs = G.k === "ad" && fsAD.length && A.datos.some((d) => d.k === "Acciones") ? fsAD : null;
+              return (
+                <AgentCard key={A.eq} id={`ag-${G.k}-${A.eq}`} team={A.eq} name={A.n} type={A.tipo}
+                  items={A.datos.filter((d) => !(fs && d.k === "Acciones"))
+                    .map((d) => [d.k, d.tec ? <span>{d.v}<Tec>{d.tec}</Tec></span> : d.mono ? <span className="font-mono text-sm">{d.v}</span> : d.v])}>
+                  {fs && <FunctionList title="Acciones" items={fs} />}
+                  {A.ejemplo && (
+                    <>
+                      <span className="text-2xs font-semibold text-text-3 uppercase tracking-caps">Ejemplo emitido</span>
+                      <pre className="m-0 px-3 py-2.5 whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal">{ARCHIVOS[A.ejemplo]}</pre>
+                      <Tec>{A.ejemplo}</Tec>
+                    </>
+                  )}
+                  {A.prompt && <SourceFold summary={A.prompt.titulo} path={A.prompt.ruta} text={ARCHIVOS[A.prompt.ruta]} />}
+                  {A.fuentes?.map((f) => <SourceFold key={f} summary="Archivo" path={f} text={ARCHIVOS[f]} />)}
+                </AgentCard>
+              );
+            })}
           </div>
           {G.antes && <SourceFold summary={G.antes.titulo} path={G.antes.ruta} text={ARCHIVOS[G.antes.ruta]} />}
         </section>

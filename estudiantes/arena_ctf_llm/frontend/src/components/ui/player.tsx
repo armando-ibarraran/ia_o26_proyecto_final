@@ -77,7 +77,8 @@ export const clockText = (t: number, dur: number, unit: Unit, live = false) =>
   (unit === "turno" ? `turno ${Math.floor(t + 1e-9)}/${dur}` : `${t.toFixed(1)}/${dur.toFixed(1)} s`) + (live ? " (ahora)" : "");
 
 /** .v3-play — transport (⏮ ◀ ▶/⏸ ▶), speed, clock, «Reproducir desde el inicio» and a labeled range.
- *  `live`: `dur` is «now» (the clock says so); `onNow` shows «Ir a ahora» (pass it only when t is behind). */
+ *  `live`: `dur` is «now» (the clock says so); `onNow` shows «Ir a ahora» (pass it only when t is behind).
+ *  `end` goes at the right of the transport row. */
 export function Player({
   t,
   dur,
@@ -92,6 +93,7 @@ export function Player({
   onNext,
   live = false,
   onNow,
+  end,
   className,
 }: {
   t: number;
@@ -107,6 +109,8 @@ export function Player({
   onNext: () => void;
   live?: boolean;
   onNow?: () => void;
+  /** goes at the right of the transport row (in a match, the Replay / En vivo mode) */
+  end?: React.ReactNode;
   className?: string;
 }) {
   const clock = clockText(t, dur, unit, live);
@@ -129,6 +133,7 @@ export function Player({
         <span className="font-mono text-sm font-semibold tabular-nums whitespace-nowrap">{clock}</span>
         <Button variant="primary" size="sm" onClick={onRestart}><Play aria-hidden />Reproducir desde el inicio</Button>
         {onNow && <Button size="sm" onClick={onNow}>Ir a ahora</Button>}
+        {end && <div className="ml-auto flex flex-wrap items-center gap-2 min-w-0">{end}</div>}
       </div>
       <input
         type="range"

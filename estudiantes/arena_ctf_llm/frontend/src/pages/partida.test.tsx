@@ -1,0 +1,89 @@
+import { act, render, screen, within } from "@testing-library/react";
+import { Partida } from "./partida";
+
+// no panel: the page falls back to the saved evidence (ad-1.0, attack-defense)
+beforeEach(() => {
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("sin red")));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Partida · Repetición", () => {
+  it("cuenta la partida en tres pasos: Resultado, Qué hizo cada equipo, Cómo se jugó", async () => {
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(h2.slice(0, 3)).toEqual(["Resultado", "Qué hizo cada equipo", "Cómo se jugó"]);
+    expect(h2[3]).toMatch(/^Todos los eventos \(\d+\)$/);
+    // removed from the central column (the ad-1.0 note now lives in Inspector › Fidelidad)
+    const centro = screen.getByRole("tabpanel");
+    for (const t of [/Evento por evento/, /Origen de los datos/, /versión anterior/, /①|②|③|④/])
+      expect(within(centro).queryByText(t)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Evento por evento|Origen de los datos/)).not.toBeInTheDocument();
+  });
+
+  it("la tira solo lleva escenario, ganador, puntaje (con su desglose en el title) y sello", async () => {
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    const tira = await screen.findByRole("group", { name: "Resultado" });
+    expect(within(tira).getAllByText(/^(Escenario|Ganador|Puntaje|Cadena)$/)).toHaveLength(4);
+    expect(within(tira).queryByRole("button", { name: "En vivo" })).not.toBeInTheDocument();
+    const puntaje = within(tira).getByText(/Rojo \d+/).closest("[title]")!;
+    expect(puntaje.getAttribute("title")).toMatch(/^Desglose: /);
+    expect(puntaje).not.toHaveAttribute("aria-describedby");
+    expect(within(tira).queryByText(/^Desglose: /)).not.toBeInTheDocument();
+  });
+
+  it("«En vivo» va deshabilitado en la barra del reproductor, con su motivo oculto", async () => {
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    const vivo = await screen.findByRole("button", { name: "En vivo" });
+    expect(vivo).toHaveAttribute("aria-disabled", "true");
+    expect(vivo).toHaveAccessibleDescription("La partida ya terminó");
+    expect(vivo.getAttribute("title")).toMatch(/La partida ya terminó/);
+    expect(screen.queryByText("La partida ya terminó")).not.toBeVisible();
+    // same row as the transport
+    const fila = screen.getByRole("button", { name: "Reproducir desde el inicio" }).parentElement!;
+    expect(fila).toContainElement(vivo);
+  });
+
+  it("la leyenda del Gantt va plegada y la nota ad-1.0 en Fidelidad", async () => {
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    const leyenda = (await screen.findByText("Leyenda")).closest("details")!;
+    expect(leyenda).not.toHaveAttribute("open");
+    expect(document.getElementById("fid")).toHaveTextContent(/versión anterior \(notas_attack_defense, ad-1\.0\)/);
+  });
+
+  it("las tarjetas de equipo no llevan subtítulo: la ayuda va en <abbr title>", async () => {
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    const rojo = await screen.findByRole("group", { name: "Rojo" });
+    expect(within(rojo).getByTitle(/El checker prueba cada 2 s/)).toHaveTextContent("Disponibilidad");
+    expect(within(rojo).queryByText(/prueba cada 2 s/)).not.toBeInTheDocument();
+    expect(within(rojo).getByRole("button", { name: "Ver definición de agente rojo" })).toBeInTheDocument();
+    expect(within(rojo).getByText(/tok/)).toBeInTheDocument();
+  });
+
+  it("en vivo (404 + stream): LivePill en la tira, «En vivo» habilitado y «Resultado final» deshabilitado con motivo", async () => {
+    class FakeES {
+      static ultimo: FakeES;
+      onmessage: ((m: MessageEvent<string>) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public url: string) { FakeES.ultimo = this; }
+      addEventListener() {}
+      close() {}
+      emitir(dato: unknown) { this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(dato) })); }
+    }
+    vi.stubGlobal("EventSource", FakeES);
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("", { status: 404 })));
+    render(<Partida id="abcdef0123456789abcdef0123456789" tab="repeticion" />);
+    await screen.findByText("Esperando los primeros eventos…");
+    expect(FakeES.ultimo.url).toMatch(/\/api\/partidas\/abcdef0123456789abcdef0123456789\/eventos\/stream$/);
+    act(() => FakeES.ultimo.emitir({ anterior: "0".repeat(64), tipo: "reloj", equipo: "arbitro", segundo: 0, fase: "inicio", ronda: 1, limite_s: 30 }));
+    const tira = await screen.findByRole("group", { name: "Resultado" });
+    expect(within(tira).getByText("EN VIVO")).toBeInTheDocument(); // LivePill
+    const vivo = screen.getByRole("button", { name: "En vivo" });
+    expect(vivo).not.toHaveAttribute("aria-disabled");
+    expect(vivo).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Reproducir desde el inicio" }).parentElement).toContainElement(vivo);
+    const res = screen.getByRole("tab", { name: "Resultado final" });
+    expect(res).toHaveAttribute("aria-disabled", "true");
+    expect(res).toHaveAccessibleDescription(/«Resultado final» necesita el reporte/);
+  });
+});

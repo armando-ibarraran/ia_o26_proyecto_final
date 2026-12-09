@@ -21,7 +21,7 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Partidas" question="¿Qué se ha jugado y quién ganó? Un clic en la partida la abre." source="GET /api/partidas" />
+        <PageHead title="Partidas" question="¿Qué se ha jugado y quién ganó? Un clic en el renglón abre la partida." source="GET /api/partidas" />
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="l-f" className="text-sm text-text-2">Escenario</label>
           <Select value={filtro ?? "todos"} onValueChange={(v) => ir({ pagina: "partidas", filtro: v === "todos" ? undefined : (v as Familia) })}>
@@ -56,7 +56,7 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
               <TableBody>
                 {/* in progress: on top, only without a filter (the scenario is known once events arrive) */}
                 {!filtro && r.datos.datos.filter((p) => !terminada(p)).map((p) => (
-                  <TableRow key={p.id}>
+                  <TableRow key={p.id} interactiva>
                     <TableCell>
                       <Button variant="ghost" size="sm" className="font-mono" aria-label={`Abrir partida en curso ${corto(p.id)}`}
                         onClick={() => ir({ pagina: "partida", id: p.id })}>
@@ -73,7 +73,7 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
                   .filter(terminada)
                   .filter((p) => !filtro || familia(p.escenario) === filtro)
                   .map((p) => (
-                    <TableRow key={p.id}>
+                    <TableRow key={p.id} interactiva>
                       <TableCell>
                         <Button variant="ghost" size="sm" className="font-mono" aria-label={`Abrir partida ${corto(p.id)}`}
                           onClick={() => ir({ pagina: "partida", id: p.id })}>

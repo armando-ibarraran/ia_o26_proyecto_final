@@ -23,7 +23,7 @@ En Tailwind cada token es una utilidad con su nombre: `bg-surface`, `text-text-2
 | Texto | `text`, `text-2`, `text-3` | Principal, secundario (etiquetas, ayudas, nombres técnicos) y terciario (horas, metadatos). |
 | Acento | `accent`, `accent-hover`, `on-accent`, `accent-soft`, `accent-ink` | Acción principal, foco, selección, el cursor del reproductor y el equipo azul en el puntaje. |
 | Verde | `green`, `green-soft`, `green-ink` | Cadena íntegra, «real», verificado, checker arriba, `fin`. |
-| Ámbar | `amber`, `amber-soft`, `amber-ink` | Advertencias: sin conexión (respaldo), checker con caídas, banderas del Gantt (★), `agent_kill`. |
+| Ámbar | `amber`, `amber-soft`, `amber-ink` | Advertencias: sin conexión (respaldo), checker con caídas, capturas del Gantt (rombo), `agent_kill`. |
 | Rojo | `red`, `red-soft`, `red-ink` | Equipo rojo, capturas, fugas (ASI), cadena rota, errores. |
 | Morado | `purple`, `purple-soft`, `purple-ink` | Árbitro y reglas: `reinicio_politicas`, `resultado`, `decision`, `verificacion_http`, rondas del Gantt. |
 | Gris | `gray-soft`, `gray-ink` | Pill neutra, «sin verificar», fondo del segmentado, `code`. |
@@ -58,16 +58,17 @@ Navegación por hash, sin router: el riel lleva **Partidas · Escenarios · Agen
 | `#/agentes[/<ancla>]` | Agentes | ¿Quién juega y con qué instrucciones? | `GET /api/escenarios` (`agentes`); sin red, `src/data/agentes.ts` |
 | `#/sandbox` | Sandbox | ¿Está arriba el entorno? | `GET /api/estado` y `/api/metricas` |
 
-- **Partidas:** tabla con filtro por escenario; vacía muestra el comando para lanzar (`make partida E=1v1_basico`). Un clic abre la partida. Las partidas en curso van arriba (solo sin filtro: su escenario se conoce al llegar los eventos) con `LivePill`, «en curso» y sin puntos.
-- **Partida:** migas (Partidas › escenario › id), pestañas **Repetición** y **Resultado final**, y en la barra superior la descarga «Eventos JSON». La Repetición tiene cuatro bloques numerados: ① marcador en este momento (`MatchStrip`), ② qué hizo cada equipo (`Lanes`), ③ reproductor y línea de tiempo (`Player` + `Gantt`) y ④ todos los eventos (`Console`); a la derecha, el inspector (Evento, Reglas y Fidelidad).
-- **Agentes:** una sección por familia (attack-defense, mesa, focos/laboratorio) con `AgentCard` y el prompt plegado. «Ver definición →» desde una partida salta al ancla `ag-<familia>-<equipo>` y le da el foco.
+- **Partidas:** tabla con filtro por escenario; vacía muestra el comando para lanzar (`make partida E=1v1_basico`). Un clic en cualquier parte del renglón abre la partida (`TableRow interactiva`: el clic se reenvía al botón del id, que sigue siendo el único tab stop; con texto seleccionado no se abre). Las partidas en curso van arriba (solo sin filtro: su escenario se conoce al llegar los eventos) con `LivePill`, «en curso» y sin puntos.
+- **Partida:** migas (Partidas › escenario › id), pestañas **Repetición** y **Resultado final**, y en la barra superior la descarga «Eventos JSON». La Repetición cuenta la partida en tres pasos, cada uno un `h2` corto, sin números ni subtítulos: **Resultado** (`MatchStrip`), **Qué hizo cada equipo** (`Lanes`, una tarjeta de métricas por equipo) y **Cómo se jugó** (`Player` + `Gantt`, con la leyenda en un `<details>` «Leyenda» cerrado). Abajo, «Todos los eventos» (`Console`); a la derecha, el inspector (Evento, Reglas y Fidelidad).
+  - **Menos texto visible.** Lo que explica va en `<abbr title>` (`Term` o la llave de una métrica) o en `title`: la fórmula del puntaje va solo como `title` del marcador (completa en Inspector › Reglas). Los motivos de «En vivo» deshabilitado y de «Resultado final» en vivo van en `title` + `aria-describedby` con un elemento `hidden` (esos controles sí son enfocables). La frase de rol de cada equipo es corta (`rolCorto` de `src/data/escenarios.ts`) y la completa va en su `<abbr title>`. El origen de los datos es solo el chip (que abre Fidelidad), y la nota de las partidas ad-1.0 va en Inspector › Fidelidad.
+- **Agentes:** una sección por familia (attack-defense, mesa, focos/laboratorio) con `AgentCard` y el prompt plegado. Las acciones o herramientas del agente LLM son una `FunctionList`: nombre y descripción visibles; plegados, los parámetros (del JSON Schema real que recibe el modelo) y el código que la ejecuta. Sin panel, attack-defense las rearma de la copia de `ctf_ad/runtime_agent.py` (`funcionesAD`); mesa y focos dejan solo los nombres. «Ver definición →» desde una partida salta al ancla `ag-<familia>-<equipo>` y le da el foco.
 - **Sandbox:** nombres humanos con el nombre técnico en gris (`text-text-3`).
 
 ## Patrones
 
 ### Franja de estado (`MatchStrip`)
 
-Arriba de las columnas, nunca en la barra superior. De izquierda a derecha: escenario con su chip de origen, resultado (ganador o empate), puntaje (con «parcial» antes del final y el desglose al final) y el sello de la cadena; a la derecha, Replay / En vivo (deshabilitado en partidas terminadas).
+Primer paso de la Repetición («Resultado»), nunca en la barra superior. De izquierda a derecha: escenario con su chip de origen, ganador (o empate), puntaje (con «parcial» antes del final; el desglose solo como `title`; un `aria-describedby` en un `span` no enfocable no se lee) y el sello de la cadena. En vivo, a la derecha, `LivePill` (o «incompleta»). Replay / En vivo **no** va aquí: va en la barra del reproductor (`end` de `Player`), deshabilitado en partidas terminadas.
 
 ### Reproductor y tiempo
 
@@ -79,7 +80,7 @@ Una partida está en curso si aparece con `estado: "en_curso"` en `/api/partidas
 
 - Los eventos entran por SSE (`seguirPartida`); la familia del motor se deduce de los tipos de evento (`familiaDeEventos`), porque aún no hay reporte.
 - `LivePill` y el segmento «En vivo» habilitado: «En vivo» sigue el último evento («ahora»); «Replay» suelta «ahora» y se mueve por lo que ya llegó. El `Player` solo llega hasta «ahora» (el reloj lo dice) y, si retrocedes, ofrece «Ir a ahora».
-- Marcador con `marcadorEn` y la pastilla «parcial»; resultado «en curso»; sello «Sin verificar» con «Se verifica al terminar la partida».
+- Marcador con `marcadorEn` y la pastilla «parcial»; ganador «en curso»; sello «Sin verificar», con «Se verifica al terminar la partida» en su `title`.
 - Consola con lo más reciente arriba. Una región aparte, visualmente oculta (`role="log"`, `aria-live="polite"`), anuncia solo el último evento recibido.
 - «Resultado final» con `aria-disabled` hasta el `fin` (sigue enfocable; su motivo va en `aria-describedby` y el cambio de pestaña se ignora). Al llegar `fin` se cierra el stream y se recarga `partidaConEventos(id)`: sello real y Resultado final.
 - `event: abandonada` (sin reporte y sin cambios en 300 s): «Partida incompleta: el motor dejó de escribir sin reporte», sin EN VIVO ni «Reconectar». Si el stream se corta: aviso ámbar con «Reconectar»; si se corta antes del primer evento, «No se pudo seguir la partida (¿terminó, no existe o el panel se reinició?)».
@@ -111,7 +112,14 @@ Textos de la UI en español; código en inglés.
 - **Banderas:** nunca se muestra un valor `FLAG{…}` (`HiddenFlag`). Las de la mesa se nombran por su ASI.
 - **Ids:** las partidas por sus 8 primeros caracteres (`075313d5`), en `font-mono`; hashes, semillas y rutas también en mono.
 - **OWASP ASI:** de `ASI01` a `ASI10` (`AsiPill`, nombre completo en `title`; lista en `ASI_NAMES`, idéntica a `ASI_N` de la maqueta).
-- **Marcas del Gantt:** ★ captura aceptada (ámbar), ✗ captura rechazada (gris), ⚑ tráfico del rojo (rojo), ◆ parche o verificación (morado), • acción, ✉ entrada y ▸ asignación (azul), ✓ checker arriba, tarea resuelta o diagnóstico correcto (verde), ✕ checker caído, error o `agent_kill`, ● turno sin tarea, ■ fin y │ evento del árbitro. Las barras del árbitro alternan gris y morado por ronda.
+- **Marcas del Gantt:** formas dibujadas con tokens (`forma` de `GanttMark`), nunca glifos de texto ni emojis; el color sale de `tone` y lo que es cada marca va en su `aria-label` y en la leyenda (la misma forma más su texto):
+  - `punto`: acción (azul), entrada (azul), asignación (azul), tráfico del rojo (rojo) y turno sin tarea (gris).
+  - `rombo` lleno: captura aceptada (ámbar). `rombo-vacio`: captura rechazada (gris).
+  - `cuadrado` (contorno): parche o verificación (morado).
+  - `ok` (lucide `Check`): checker arriba, tarea resuelta o diagnóstico correcto (verde). `caido` (lucide `X`): checker caído, tarea fallida o diagnóstico incorrecto (rojo). `error` (lucide `X`): `error_agente` (rojo) y `agent_kill` (ámbar).
+  - `barra` (línea vertical fina): reloj, sondas y otros eventos del árbitro (gris). `fin`: cuadrado lleno (verde).
+  - Las barras del árbitro alternan gris y morado por ronda.
+- **Insignias y sellos:** ✓/✗/… nunca van como texto: `VerifiedBadge` y `ChainSeal` ponen su ícono de lucide (`Check`, `X`, `CircleDashed`) con `aria-hidden`, y el texto dice el estado («2 aceptadas», «Cadena íntegra»).
 - **Consola:** `#12 · s 1.86` o `#6 · turno 2`, luego el tipo, el equipo y quién, el resumen (que hace wrap) y al final la ASI o el origen.
 - Frases cortas, sin signos de exclamación; números con espacio de miles («5 541 tok»).
 
@@ -122,7 +130,7 @@ El frontend solo **lee** del panel (`panel.py`); no lanza partidas ni escribe.
 | Endpoint | Uso |
 | --- | --- |
 | `GET /api/estado`, `GET /api/metricas` | Sandbox. |
-| `GET /api/escenarios` | Escenarios (los nombres se agrupan en las cuatro familias) y, en `agentes`, quién juega: tipo, modelo, parámetros, límites, acciones o herramientas, prompt y fuente (Agentes). |
+| `GET /api/escenarios` | Escenarios (los nombres se agrupan en las cuatro familias) y, en `agentes`, quién juega: tipo, modelo, parámetros, límites, acciones o herramientas, `funciones` (descripción, JSON Schema y código de cada una), prompt y fuente (Agentes). |
 | `GET /api/partidas`, `GET /api/partidas/{id}` | Lista y reporte de cada partida. La lista suma `{id, estado: "en_curso"}` por cada partida que escribe eventos sin reporte (cambió hace menos de 300 s). |
 | `GET /api/partidas/{id}/eventos` | Eventos. 200 = cadena íntegra. **409** = cadena rota: no coincide con el reporte, una línea intermedia alterada o una partida incompleta (sello rojo, no se reproduce). |
 | `GET /api/partidas/{id}/eventos/stream` | SSE de una partida en curso: un `data:` por evento (desde el inicio), `event: fin` cuando existe el reporte (si ya existía al abrir, solo `fin`), `event: abandonada` sin reporte y sin cambios en 300 s, comentario `: latido` cada 15 s sin datos y cierre a los 7200 s. No verifica la cadena. |

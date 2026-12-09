@@ -12,13 +12,13 @@ describe("MatchStrip", () => {
     );
     const g = screen.getByRole("group", { name: "Resultado" });
     expect(within(g).getByText("Puntaje")).toBeInTheDocument();
-    expect(within(g).getByRole("status")).toHaveTextContent("✓ Cadena íntegra179d260c");
+    expect(within(g).getByRole("status")).toHaveTextContent("Cadena íntegra179d260c");
     expect(g.lastElementChild).toHaveTextContent("Replay");
   });
 
   it.each([
-    ["broken", "✗ Cadena rota (409)"],
-    ["pending", "… Sin verificar"],
+    ["broken", "Cadena rota (409)"],
+    ["pending", "Sin verificar"],
   ] as const)("sello %s", (state, text) => {
     render(<ChainSeal state={state} hash="abc" />);
     expect(screen.getByRole("status")).toHaveTextContent(text);

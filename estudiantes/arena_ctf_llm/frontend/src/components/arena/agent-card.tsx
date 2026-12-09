@@ -3,19 +3,81 @@ import { cn } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { KeyValue } from "@/components/ui/key-value";
 import { Pill } from "@/components/ui/pill";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TeamSquare } from "@/components/ui/team-square";
+import type { FuncionApi } from "@/lib/api";
+import { filasDeSchema } from "@/lib/funciones";
 
-/** details.v3-fold — a file copied literally (prompt or config), folded, with its path in gray. */
-export function SourceFold({ summary, path, text, className }: { summary: React.ReactNode; path: string; text: string; className?: string }) {
+/** details.v3-fold — a file copied literally (prompt or config), folded, with its path in gray.
+ *  `children` go above the text (the parameters of a function); without `path` the summary is alone. */
+export function SourceFold({ summary, path, text, className, children }: {
+  summary: React.ReactNode; path?: string; text: string; className?: string; children?: React.ReactNode;
+}) {
   return (
     <details className={cn("group/fold border border-border rounded-lg bg-surface px-3 py-2 min-w-0", className)}>
       <summary className="font-semibold cursor-pointer group-open/fold:mb-2 max-md:min-h-11">
-        {summary} · <code className="bg-transparent p-0 font-mono text-2xs text-text-3 font-normal wrap-anywhere">{path}</code>
+        {summary}
+        {path && <> · <code className="bg-transparent p-0 font-mono text-2xs text-text-3 font-normal wrap-anywhere">{path}</code></>}
       </summary>
-      <pre className="m-0 px-3 py-2.5 whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal text-text">
-        {text}
-      </pre>
+      {children}
+      {text && (
+        <pre className="m-0 px-3 py-2.5 whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal text-text">
+          {text}
+        </pre>
+      )}
     </details>
+  );
+}
+
+/** The functions of an agent (actions or tools): name (mono) and description always visible;
+ *  folded, the parameters (from the JSON Schema) and the code that runs it. */
+export function FunctionList({ title, items, className }: { title: React.ReactNode; items: FuncionApi[]; className?: string }) {
+  return (
+    <div className={cn("grid gap-1.5 min-w-0", className)}>
+      <span className="text-2xs font-semibold text-text-3 uppercase tracking-caps">{title}</span>
+      <ul className="grid gap-1.5 m-0 p-0 list-none min-w-0">
+        {items.map((f) => {
+          const filas = filasDeSchema(f.parametros);
+          const cabeza = (
+            <>
+              <code className="bg-transparent p-0 font-mono text-sm">{f.nombre}</code>
+              {f.descripcion && <span className="block font-normal text-text-2">{f.descripcion}</span>}
+            </>
+          );
+          return (
+            <li key={f.nombre} className="min-w-0">
+              {!filas.length && !f.definicion ? (
+                <span className="block border border-border rounded-lg bg-surface px-3 py-2">{cabeza}</span>
+              ) : (
+                <SourceFold summary={cabeza} text={f.definicion ?? ""}>
+                  <div className="grid gap-2 mb-2 min-w-0">
+                  {filas.length > 0 && (
+                    <Table>
+                      <caption className="sr-only">Parámetros de {f.nombre}</caption>
+                      <TableHeader>
+                        <tr><TableHead>Parámetro</TableHead><TableHead>Tipo</TableHead><TableHead>Valores</TableHead><TableHead>Req.</TableHead></tr>
+                      </TableHeader>
+                      <TableBody>
+                        {filas.map((p) => (
+                          <TableRow key={p.nombre}>
+                            <TableCell className="font-mono">{p.nombre}</TableCell>
+                            <TableCell className="font-mono">{p.tipo}</TableCell>
+                            <TableCell wrap className="font-mono">{p.valores || "—"}</TableCell>
+                            <TableCell>{p.requerido ? "sí" : "no"}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                  {f.fuente && <code className="bg-transparent p-0 font-mono text-2xs text-text-3 wrap-anywhere">{f.fuente}</code>}
+                  </div>
+                </SourceFold>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
