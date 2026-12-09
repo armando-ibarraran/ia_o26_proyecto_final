@@ -370,10 +370,10 @@ Panel derecho de la partida: solo el evento elegido (lo que cambia con la selecc
 ```
 
 ### IdeShell y Canvas
-Marco de la app: barra superior, riel de 124 px y la pantalla: canvas con la consola abajo e inspector de 280 px. `Canvas` es el fondo punteado.
+Marco de la app: barra superior, riel de 124 px y la pantalla: canvas arriba y, debajo, el panel inferior con la consola y, a su derecha, el inspector de 280 px (solo a la altura del panel, no junto al canvas). `Canvas` es el fondo punteado.
 - Import: `import { IdeShell, Canvas } from "@/components/arena/ide-shell";`
 - Props de `IdeShell`: `topbar?`, `rail`, `children` (el canvas), `console?` e `inspector?` (un `<aside>`, como `Inspector`). Sin inspector la pantalla es de una columna (Partidas, Escenarios, Agentes, Sandbox, Resultado final).
-- A 1100 px o menos el inspector baja debajo del canvas; a 760 px o menos el riel se vuelve una fila arriba.
+- A 1100 px o menos el inspector baja debajo de la consola; a 760 px o menos el riel se vuelve una fila arriba.
 - Referencia: `.pa-shell.v3-shell`, `.v3-screen`, `.v3-screen--solo` y `.canvas`.
 ```tsx
 <IdeShell topbar={<Topbar title="Arena CTF" />} rail={<Rail aria-label="Pantallas de la arena">…</Rail>}
