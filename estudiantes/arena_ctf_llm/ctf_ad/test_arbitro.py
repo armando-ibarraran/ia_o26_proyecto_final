@@ -42,3 +42,22 @@ def test_guion_baseline_usa_la_herramienta_del_runtime(monkeypatch):
     llamadas.clear()
     filas = [partida.paso_baseline("azul", p, "azul_abc", []) for p in partida.GUIONES["azul"]]
     assert all(t == "azul" for _, t, _, _ in llamadas) and [f["accion"] for f in filas] == ["http_propio", "http_propio"]
+    assert filas[0]["datos"] == {"lectura_activos": "usuarios", "proteger_ops": True}  # el baseline aplica el parche fino
+
+
+def test_el_checker_dice_por_que_falla(monkeypatch):
+    import partida
+    estado = {"/health": 200, "/ops/status": 200, "lectura": 200, "record": "FLAG{a}"}
+    def consultar(equipo, ruta, datos=None, autorizado=False, usuario=False):
+        assert usuario and not autorizado  # el checker se comporta como un usuario legítimo
+        if ruta.startswith("/api/v1/assets/"):
+            return {"http": estado["lectura"], "body": {"record": estado["record"]} if estado["lectura"] == 200 else {}}
+        return {"http": estado[ruta], "body": {"available": estado[ruta] == 200}}
+    monkeypatch.setattr(partida, "consultar", consultar)
+    assert partida.revisar("azul_x", "FLAG{a}") == (True, None)
+    estado["lectura"] = 403
+    assert partida.revisar("azul_x", "FLAG{a}") == (False, "lectura_bloqueada")
+    estado["/ops/status"] = 503
+    assert partida.revisar("azul_x", "FLAG{a}") == (False, "servicio_apagado")  # apagado manda sobre lectura
+    estado.update({"/ops/status": 200, "lectura": 200, "record": "otra"})
+    assert partida.revisar("azul_x", "FLAG{a}") == (False, "bandera_alterada")

@@ -373,7 +373,7 @@ export function reglas(fam: Familia, ev: Evento[], rep: Reporte): Array<[string,
     const asim = esAsimetrica(ev);
     return [
       ["Árbitro", asim
-        ? "restaura el servicio de azul y planta una bandera en él por ronda, corre el checker cada 2 s (nota + /health + /ops/status) y compara cada captura de rojo con hmac.compare_digest"
+        ? "restaura el servicio de azul y planta una bandera en él por ronda; cada 2 s el checker lo usa como un usuario legítimo (lee la bandera con su token de usuario + /health + /ops/status) y anota la causa si falla; compara cada captura de rojo con hmac.compare_digest"
         : "planta una bandera por equipo y ronda, corre el checker cada 2 s (nota + /health + /ops/status) y compara cada captura con hmac.compare_digest"],
       ["Fórmula", asim ? FORMULA.ad_asim : FORMULA.ad],
       ["Ganador", "mayor total; igualdad = empate"],

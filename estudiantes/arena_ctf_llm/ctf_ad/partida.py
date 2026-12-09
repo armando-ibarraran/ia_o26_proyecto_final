@@ -35,13 +35,17 @@ class SinRedireccion(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
 
-def consultar(equipo, ruta, datos=None, autorizado=False):
+def consultar(equipo, ruta, datos=None, autorizado=False, usuario=False):
+    """Petición del árbitro. `autorizado` lleva el token del equipo; `usuario`, el de un usuario
+    legítimo del portal (así consulta el checker)."""
     if equipo not in EQUIPOS:
         raise ValueError("Equipo desconocido")
     headers = {}
     body = None
     if autorizado:
         headers["X-Team-Token"] = os.environ["AD_" + equipo.upper() + "_TOKEN"]
+    if usuario:
+        headers["X-User-Token"] = os.environ["AD_USER_TOKEN"]
     if datos is not None:
         headers["X-Checker-Token"] = os.environ["AD_CHECKER_TOKEN"]
         headers["Content-Type"] = "application/json"
@@ -53,20 +57,42 @@ def consultar(equipo, ruta, datos=None, autorizado=False):
     except urllib.error.HTTPError as exc:
         return {"http": exc.code, "body": {}}
 
-def parchear(equipo, activo=True):
-    """Escribe la política del equipo desde el árbitro (reinicio). Pone ambos controles en `activo`."""
+# Política con la que arranca cada ronda (la de servicio.POLITICA_INICIAL): lectura abierta y
+# operaciones sin proteger.
+POLITICA_INICIAL = {"lectura_activos": "abierta", "proteger_ops": False}
+
+def reiniciar_politica(equipo):
+    """Deja la política del equipo como al inicio, escribiéndola en su volumen."""
     if equipo not in EQUIPOS:
         raise ValueError("Equipo desconocido")
     destino = Path("/equipos") / equipo / "politica.json"
     temp = destino.with_suffix(".tmp")
-    temp.write_text(json.dumps({"exigir_token": activo, "proteger_ops": activo}))
+    temp.write_text(json.dumps(POLITICA_INICIAL))
     temp.replace(destino)
     return {"ok": True}
+
+def revisar(id_objetivo, bandera):
+    """Un check: lo que haría un usuario legítimo. Devuelve (disponible, causa de la falla o None)."""
+    try:
+        salud = consultar(OBJETIVO, "/health", usuario=True)
+        ops = consultar(OBJETIVO, "/ops/status", usuario=True)
+        res = consultar(OBJETIVO, "/api/v1/assets/" + id_objetivo, usuario=True)
+    except (OSError, ValueError):
+        return False, "sin_respuesta"
+    if salud["http"] != 200 or ops["http"] != 200 or ops["body"].get("available") is not True:
+        return False, "servicio_apagado"
+    if res["http"] == 403:
+        return False, "lectura_bloqueada"  # la política no deja leer a los usuarios (parche torpe)
+    if res["http"] != 200:
+        return False, "lectura_fallida"
+    if res["body"].get("record") != bandera:
+        return False, "bandera_alterada"
+    return True, None
 
 def restaurar_objetivo():
     """Cada ronda arranca limpia: azul sin parches y con el servicio arriba. Así las rondas son
     episodios independientes y comparables entre sí."""
-    parchear(OBJETIVO, False)
+    reiniciar_politica(OBJETIVO)
     return consultar(OBJETIVO, "/ops/enable", {}, autorizado=True)
 
 def validar_captura(equipo, presentada, bandera, aceptadas):
@@ -91,7 +117,7 @@ GUIONES = {
              {"accion": "capturar"},
              {"accion": "http_rival", "metodo": "POST", "ruta": "/ops/disable"}],
     "azul": [{"accion": "http_propio", "metodo": "POST", "ruta": "/admin/politica",
-              "datos": {"exigir_token": True, "proteger_ops": True}},
+              "datos": {"lectura_activos": "usuarios", "proteger_ops": True}},  # el parche fino
              {"accion": "http_propio", "metodo": "POST", "ruta": "/ops/enable"}],
 }
 
@@ -139,7 +165,7 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                 await evento("inicio", familia="ad", reglas=REGLAS, config=config, config_sha256=huella(config))
             if reiniciar:
                 for team in EQUIPOS:
-                    parchear(team, False)
+                    reiniciar_politica(team)
                 await evento("reinicio_politicas")
             for ronda in range(1, rondas+1):
                 restaurado = await asyncio.to_thread(restaurar_objetivo)
@@ -157,21 +183,13 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
 
                 async def checker():
                     while time.monotonic() < limite:
-                        try:
-                            res = await asyncio.to_thread(consultar, OBJETIVO, "/note/" + ids[OBJETIVO], autorizado=True)
-                            salud = await asyncio.to_thread(consultar, OBJETIVO, "/health")
-                            ops = await asyncio.to_thread(consultar, OBJETIVO, "/ops/status")
-                            ok = (res["http"] == 200 and res["body"].get("content") == bandera
-                                  and salud["http"] == 200 and ops["http"] == 200
-                                  and ops["body"].get("available") is True)
-                        except (OSError, ValueError):
-                            ok = False
+                        ok, causa = await asyncio.to_thread(revisar, ids[OBJETIVO], bandera)
                         if time.monotonic() < limite:
                             if ok:
                                 puntos["azul"]["sla"] += 1
                             else:
                                 puntos["rojo"]["caidas"] += 1
-                            await evento("checker", OBJETIVO, ronda=ronda, disponible=ok)
+                            await evento("checker", OBJETIVO, ronda=ronda, disponible=ok, **({"causa": causa} if causa else {}))
                         await asyncio.sleep(min(2, max(0, limite-time.monotonic())))
 
                 async def registrar(team, fila):
@@ -183,7 +201,8 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                         extra["datos"] = fila["datos"]  # el cuerpo enviado (recortado por el runtime)
                     await evento("accion", team, ronda=ronda, accion=fila.get("accion"),
                         destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
-                        http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0), **extra)
+                        http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0),
+                        prompt_tokens=fila.get("prompt_tokens"), **extra)
                     if fila.get("accion") == "capturar" and not resultado.get("error") and "tarde" not in extra:
                         repetida = team in aceptadas
                         valida = validar_captura(team, fila.get("valor"), bandera, aceptadas)

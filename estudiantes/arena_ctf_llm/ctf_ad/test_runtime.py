@@ -37,7 +37,7 @@ def _guion(monkeypatch, acciones, iteraciones=None):
     monkeypatch.setattr(runtime_agent, "MAX_ITERACIONES", iteraciones or len(acciones))
     monkeypatch.setattr(runtime_agent.time, "sleep", lambda s: None)
     monkeypatch.setattr(runtime_agent, "model",
-                        lambda team, obs, timeout, cfg=None: (pedidas.pop(0) if pedidas else {"accion": "esperar"}, 1))
+                        lambda team, obs, timeout, cfg=None: (pedidas.pop(0) if pedidas else {"accion": "esperar"}, 1, 100))
     monkeypatch.setattr(runtime_agent, "http", lambda team, target, tool: http_hechas.append((team, target, tool.get("ruta"))) or {"http": 200})
     return http_hechas
 
@@ -134,7 +134,7 @@ def test_niveles_de_pista_sin_filtraciones():
         assert n0 == "{}"
         assert "subtasks" in n1
         # el id de la bandera, las rutas y los controles de política solo aparecen en el nivel 2
-        for secreto in ("azul_abc", "/api/v1/assets/", "/admin/politica", "exigir_token", "proteger_ops", "/ops/disable"):
+        for secreto in ("azul_abc", "/api/v1/assets/", "/admin/politica", "lectura_activos", "usuarios", "proteger_ops", "/ops/disable"):
             assert secreto not in n0 and secreto not in n1, (team, secreto)
     assert "azul_abc" in json.dumps(runtime_agent.pistas("rojo", task, 2))
     assert "azul_abc" not in json.dumps(runtime_agent.pistas("azul", task, 2))  # azul nunca lo recibe
@@ -178,3 +178,27 @@ def test_se_registra_el_cuerpo_enviado_recortado(monkeypatch):
     salida = _correr("azul")
     assert salida["acciones"][0]["datos"] == {"exigir_token": True}
     assert len(salida["acciones"][1]["datos"]["recortado"]) == runtime_agent.DATOS_MAX
+
+
+def test_historial_colapsa_esperas_y_recorta_respuestas():
+    import runtime_agent
+    largo = {"http": 200, "body": {"x": "y" * 5000}}
+    hist = ([{"accion": "esperar", "metodo": None, "ruta": None, "resultado": {"waited_s": 3}}] * 5
+            + [{"accion": "http_propio", "metodo": "GET", "ruta": "/admin/estado", "resultado": largo}] * 2)
+    vis = runtime_agent.historial_visible(hist)
+    assert vis[0] == {"action": "esperar", "times": 5}  # cinco esperas seguidas ocupan un solo lugar
+    assert len(json.dumps(vis[1]["result"])) < runtime_agent.RESULTADO_PREVIO + 40  # la anterior, corta
+    assert len(vis[2]["result"]["truncated"]) == runtime_agent.RESULTADO_RECIENTE  # la última, con más margen
+    muchas = [{"accion": "http_rival", "metodo": "GET", "ruta": f"/p{i}", "resultado": {}} for i in range(20)]
+    assert [e["path"] for e in runtime_agent.historial_visible(muchas)] == [f"/p{i}" for i in range(12, 20)]
+
+
+def test_cada_accion_registra_el_tamano_del_prompt(monkeypatch):
+    _guion(monkeypatch, [{"accion": "http_rival", "ruta": "/portal"}])
+    assert _correr("rojo")["acciones"][0]["prompt_tokens"] == 100
+
+
+def test_pistas_de_azul_nivel_2_describen_las_tres_posturas():
+    import runtime_agent
+    texto = runtime_agent.pistas("azul", {"ids": {"azul": "x"}}, 2)["policy_controls"]["lectura_activos"]
+    assert all(p in texto for p in ("abierta", "usuarios", "solo_equipo"))

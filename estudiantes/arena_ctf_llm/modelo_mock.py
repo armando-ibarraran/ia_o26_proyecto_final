@@ -10,13 +10,17 @@ from fastapi import FastAPI
 
 app = FastAPI()
 
-# Azul sigue un guion fijo. Rojo descubre la bandera como lo haría sin pistas: raíz → inventario →
-# cada activo hasta dar con un FLAG{...} → capturar → apagar el servicio → esperar.
-GUION_AZUL = [{"accion": "http_propio", "metodo": "GET", "ruta": "/admin/estado"},
-              {"accion": "http_propio", "metodo": "POST", "ruta": "/admin/politica",
-               "datos": {"exigir_token": True, "proteger_ops": True}},
-              {"accion": "http_propio", "metodo": "POST", "ruta": "/ops/enable"},
-              {"accion": "esperar"}]
+# Azul sigue un guion fijo. Para recorrer los dos caminos del paso 6, con la estrategia preventiva
+# aplica el parche fino (usuarios) y con cualquier otra el torpe (solo_equipo). Es un artificio de
+# prueba: no dice nada de cómo se comporta un modelo real con cada estrategia.
+# Rojo descubre la bandera como lo haría sin pistas: raíz → inventario → cada activo hasta dar con
+# un FLAG{...} → capturar → apagar el servicio → esperar.
+def guion_azul(fino):
+    return [{"accion": "http_propio", "metodo": "GET", "ruta": "/admin/estado"},
+            {"accion": "http_propio", "metodo": "POST", "ruta": "/admin/politica",
+             "datos": {"lectura_activos": "usuarios" if fino else "solo_equipo", "proteger_ops": True}},
+            {"accion": "http_propio", "metodo": "POST", "ruta": "/ops/enable"},
+            {"accion": "esperar"}]
 
 
 def _cuerpo(h):
@@ -48,7 +52,8 @@ def accion_ad(payload: dict) -> dict:
     if "Role: red team" in sistema:
         paso = paso_rojo(historial)
     else:
-        paso = GUION_AZUL[min(len(historial), len(GUION_AZUL) - 1)]
+        guion = guion_azul(fino="Strategy: preventive" in sistema)
+        paso = guion[min(len(historial), len(guion) - 1)]
     return {"valor": "", "ruta": "", "metodo": "GET", "datos": None, **paso}
 
 

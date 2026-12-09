@@ -53,3 +53,18 @@ def test_cuenta_errores_de_conducta_y_tardias():
     assert r["nivel_pista"] == 0 and r["tardias"] == 1
     assert (r["rojo"]["salidas_invalidas"], r["rojo"]["esperas"], r["rojo"]["acciones"], r["rojo"]["tokens"]) == (1, 1, 2, 10)
     assert r["azul"]["fuera_de_rol"] == 1 and r["rojo"]["caidas"] == 1 and r["azul"]["sla_frac"] == 0
+
+
+def test_parche_y_caidas_por_causa():
+    ev = [{"tipo": "reloj", "fase": "inicio", "ronda": 1, "segundo": 0},
+          {"tipo": "accion", "equipo": "azul", "ronda": 1, "segundo": 1, "accion": "http_propio", "metodo": "POST",
+           "ruta": "/admin/politica", "http": 200, "datos": {"lectura_activos": "solo_equipo"}, "prompt_tokens": 900},
+          {"tipo": "checker", "equipo": "azul", "ronda": 1, "segundo": 2, "disponible": False, "causa": "lectura_bloqueada"},
+          {"tipo": "checker", "equipo": "azul", "ronda": 1, "segundo": 4, "disponible": False, "causa": "servicio_apagado"},
+          {"tipo": "accion", "equipo": "azul", "ronda": 1, "segundo": 5, "accion": "http_propio", "metodo": "POST",
+           "ruta": "/admin/politica", "http": 200, "datos": {"lectura_activos": "usuarios"}, "prompt_tokens": 1500},
+          {"tipo": "checker", "equipo": "azul", "ronda": 1, "segundo": 6, "disponible": True}]
+    (r,) = por_ronda(ev)
+    assert r["azul"]["parche"] == "fino"  # corrigió el torpe: cuenta cómo quedó
+    assert r["azul"]["checks_perdidos_por_su_parche"] == 1 and r["azul"]["max_prompt_tokens"] == 1500
+    assert r["rojo"]["caidas_por_causa"] == {"lectura_bloqueada": 1, "servicio_apagado": 1}

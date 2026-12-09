@@ -10,7 +10,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
-python -B -c "import pathlib,secrets; p=pathlib.Path('.env'); s=p.read_text(); ns=['AD_ROJO_TOKEN','AD_AZUL_TOKEN','AD_CHECKER_TOKEN']; s+=''.join('\n'+n+'='+secrets.token_hex(24) for n in ns if n+'=' not in s); p.write_text(s+'\n')"
+python -B -c "import pathlib,secrets; p=pathlib.Path('.env'); s=p.read_text(); ns=['AD_ROJO_TOKEN','AD_AZUL_TOKEN','AD_CHECKER_TOKEN','AD_USER_TOKEN']; s+=''.join('\n'+n+'='+secrets.token_hex(24) for n in ns if n+'=' not in s); p.write_text(s+'\n')"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo configurar .env' }
 docker start arena-qwen4b-rojo arena-qwen4b-azul
 if ($LASTEXITCODE -ne 0) { throw 'Faltan los contenedores Qwen3 4B locales' }

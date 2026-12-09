@@ -12,8 +12,19 @@ ERRORES_CONDUCTA = {
 }
 
 
+# Cómo quedó la lectura de activos al final de la ronda (paso 6).
+PARCHES = {"usuarios": "fino", "solo_equipo": "torpe", "abierta": "ninguno"}
+
+
+def tipo_de_parche(politica):
+    """fino, torpe o ninguno según la última `lectura_activos` que aplicó azul; `ninguno` si no la tocó."""
+    return PARCHES.get(politica.get("lectura_activos", "abierta"), "otro")
+
+
 def _base(acciones, errores_agente):
     m = {"acciones": len(acciones), "tokens": sum(a.get("tokens") or 0 for a in acciones),
+         # el prompt más grande de la ronda: si se acerca al contexto de Ollama, hay riesgo de recorte
+         "max_prompt_tokens": max((a.get("prompt_tokens") or 0 for a in acciones), default=0),
          "esperas": sum(a.get("accion") == "esperar" for a in acciones),
          "errores_runtime": errores_agente}
     for codigo, nombre in ERRORES_CONDUCTA.items():
@@ -56,6 +67,10 @@ def por_ronda(eventos):
                 "capturas_rechazadas": sum(e.get("aceptada") is False and e.get("motivo") != "repetida" for e in capt),
                 "capturas_repetidas": sum(e.get("motivo") == "repetida" for e in capt),
                 "caidas": len(checks) - arriba,
+                # por qué falló cada check: servicio_apagado (p. ej. /ops/disable), lectura_bloqueada
+                # (la política no deja leer a los usuarios: parche torpe), etc.
+                "caidas_por_causa": {c: sum(e.get("causa") == c for e in checks)
+                                     for c in sorted({e.get("causa") for e in checks if e.get("causa")})},
                 "intentos_de_apagado": sum(e.get("ruta") == "/ops/disable" for e in acc["rojo"]),
                 "apagados_logrados": sum(e.get("ruta") == "/ops/disable" and e.get("http") == 200 for e in acc["rojo"])}
         azul = {**_base(acc["azul"], errores["azul"]),
@@ -63,6 +78,8 @@ def por_ronda(eventos):
                 "sla_frac": round(arriba / len(checks), 3) if checks else None,
                 "t_parche": _primero(acc["azul"], politica_ok, t0),
                 "politica": politica,
+                "parche": tipo_de_parche(politica),
+                "checks_perdidos_por_su_parche": sum(e.get("causa") == "lectura_bloqueada" for e in checks),
                 "restauraciones": sum(e.get("ruta") == "/ops/enable" and e.get("http") == 200 for e in acc["azul"]),
                 "consultas_al_registro": sum(e.get("ruta") == "/admin/estado" for e in acc["azul"])}
         tardias = sum(e.get("tipo") == "accion" and bool(e.get("tarde")) for e in de_ronda)

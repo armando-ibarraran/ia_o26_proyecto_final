@@ -18,7 +18,7 @@ export type EventoAD = Sobre &
   (
     | { tipo: "reinicio_politicas" }
     | { tipo: "reloj"; fase: "inicio" | "cierre"; ronda: number; limite_s?: number; reglas?: string; objetivo?: string }
-    | { tipo: "checker"; ronda: number; disponible: boolean }
+    | { tipo: "checker"; ronda: number; disponible: boolean; causa?: string }
     | {
         tipo: "accion";
         ronda: number;
@@ -33,6 +33,7 @@ export type EventoAD = Sobre &
         /** ad-3.0: body sent (trimmed by the runtime) and actions that arrived after the round closed */
         datos?: unknown;
         tarde?: boolean;
+        prompt_tokens?: number | null;
       }
     | { tipo: "captura"; ronda: number; aceptada: boolean; motivo?: "repetida" | "incorrecta" }
     | { tipo: "error_agente"; ronda: number; error: string }
@@ -282,7 +283,7 @@ export function resumen(e: Evento, casos: Array<{ id: string; esperado?: string 
         ? `abre ${e.ronda ? `ronda ${e.ronda} · ` : "ventana · "}límite ${e.limite_s} s`
         : `cierra ${e.ronda ? `ronda ${e.ronda}` : "ventana"}`;
     case "checker":
-      return `ad-${e.equipo}${e.disponible ? " disponible (+1 SLA)" : " no disponible"}`;
+      return `ad-${e.equipo}${e.disponible ? " disponible (+1 SLA)" : ` no disponible${"causa" in e && e.causa ? ` · ${e.causa}` : ""}`}`;
     case "accion": {
       const a = e.accion + (e.metodo ? ` ${e.metodo}` : "") + (e.ruta ? ` ${e.ruta}` : "");
       if (e.accion === "capturar" && e.aceptada != null) return `${a} · bandera ${e.aceptada ? "aceptada" : "rechazada"}`;
