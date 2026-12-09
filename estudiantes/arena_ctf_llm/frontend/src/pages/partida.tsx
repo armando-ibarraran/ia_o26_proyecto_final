@@ -51,11 +51,12 @@ function descargar(id: string, ev: Evento[]) {
   URL.revokeObjectURL(a.href);
 }
 
-/** Opens «Fidelidad» in the inspector (target of the origin chip). */
+/** Opens «Fidelidad» in «Reglas y datos» (target of the origin chip). */
 function abrirFidelidad() {
   const d = document.getElementById("fid")?.closest("details");
   if (!d) return;
   d.open = true;
+  d.scrollIntoView({ block: "nearest" });
   d.querySelector("summary")?.focus();
 }
 
@@ -395,11 +396,16 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     : origen === "panel"
     ? "Reporte y eventos del panel (GET /api/partidas/{id} y /eventos). El panel recalculó la cadena antes de entregarlos."
     : `Sin conexión con el panel: reporte y eventos de la evidencia guardada (${archivo}). La cadena no se verificó; el cliente no la recalcula.`;
+  // the inspector shows only what changes with the selection; rules and data origin live in «Reglas y datos»
   const inspector = (
-    <Inspector aria-label="Inspector" tag="inspector" title={corto(rep.id)}>
-      <InspectorSection title="Evento">
+    <Inspector aria-label="Evento seleccionado" tag="inspector" title="Evento seleccionado">
+      <div className="grid gap-2 px-2.5 py-2.5 min-w-0">
         {detalle ?? (cur >= 0 ? <DetalleEvento e={ev[cur]} i={cur} /> : <p className="m-0 text-sm text-text-2">Aún no hay eventos: avanza el reproductor.</p>)}
-      </InspectorSection>
+      </div>
+    </Inspector>
+  );
+  const reglasYDatos = (
+    <Card>
       <InspectorSection title="Reglas" defaultOpen={false}>
         <KeyValue items={[...reglas(fam, ev, rep), ["Desglose", desgFinal]]} />
       </InspectorSection>
@@ -411,7 +417,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
           )}
         </div>
       </InspectorSection>
-    </Inspector>
+    </Card>
   );
 
   return (
@@ -435,7 +441,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
               </StripItem>
               <StripItem k="Ganador">{terminado ? <Ganador r={rep} /> : <Pill>{abandonada ? "incompleta" : vivo ? "en curso" : "en juego"}</Pill>}</StripItem>
               <StripItem k="Puntaje">
-                {/* the formula lives in Inspector › Reglas; here it is only the title */}
+                {/* the formula lives in «Reglas y datos» › Reglas; here it is only the title */}
                 <span className="flex flex-wrap items-center gap-2" title={`Desglose: ${desgFinal}`}>
                   <Marcador p={puntos} />
                   {!terminado && <Pill tone="amber">parcial</Pill>}
@@ -485,6 +491,8 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
                 </details>
               </CardBody>
             </Card>
+            <Paso>Reglas y datos</Paso>
+            {reglasYDatos}
           </>,
         )}
       </Canvas>

@@ -78,7 +78,7 @@ Etiqueta de estado, rol o tipo de evento.
 ### OriginChip
 Chip de origen del dato. «real» (verde) viene del panel; cualquier otro texto, como «evidencia», va en el tono info (azul). El ámbar queda para advertencias.
 - Import: `import { OriginChip } from "@/components/ui/origin-chip";`
-- Props: `real?`, `children` (el texto), `title?` y `onClick?`. Con `onClick` es un `<button>` (en la partida abre «Fidelidad» en el inspector).
+- Props: `real?`, `children` (el texto), `title?` y `onClick?`. Con `onClick` es un `<button>` (en la partida abre «Fidelidad» en «Reglas y datos»).
 - Referencia: `.pill.v3-real`, `.pill.v3-interp` y `.v3-chip`.
 ```tsx
 <OriginChip real>real</OriginChip>
@@ -358,7 +358,7 @@ Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en az
 ```
 
 ### Inspector e InspectorSection
-Panel derecho de la partida: «Evento» (abierto), «Reglas» y «Fidelidad» (plegados), con `<details>` nativo.
+Panel derecho de la partida: solo el evento elegido (lo que cambia con la selección). `InspectorSection` es un `<details>` nativo con el estilo del inspector; en la partida se reusa dentro de una `Card` para «Reglas y datos» (Reglas y Fidelidad, plegados), en la columna central.
 - Import: `import { Inspector, InspectorSection } from "@/components/arena/inspector";`
 - Props: `Inspector` recibe las de `<aside>` (dale `aria-label`), más `tag?` y `title?`. Desde 1101 px su contenido es `sticky` bajo la barra superior (con scroll propio si no cabe), así el evento elegido se ve aunque la partida esté desplazada hacia abajo. `InspectorSection` recibe `title` y `defaultOpen?` (por defecto `true`).
 - Referencia: `.pa-inspector`, `__head` y `.pa-insp`.

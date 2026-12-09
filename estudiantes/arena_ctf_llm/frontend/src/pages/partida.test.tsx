@@ -8,15 +8,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Partida · Repetición", () => {
-  it("cuenta la partida en tres pasos: Resultado, Qué hizo cada equipo, Cómo se jugó", async () => {
+  it("cuenta la partida en tres pasos (Resultado, Qué hizo cada equipo, Cómo se jugó) y cierra con Reglas y datos", async () => {
     render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
     await screen.findByRole("heading", { level: 2, name: "Resultado" });
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(h2.slice(0, 3)).toEqual(["Resultado", "Qué hizo cada equipo", "Cómo se jugó"]);
-    expect(h2[3]).toMatch(/^Todos los eventos \(\d+\)$/);
-    // removed from the central column (the ad-1.0 note now lives in Inspector › Fidelidad)
+    expect(h2.slice(0, 4)).toEqual(["Resultado", "Qué hizo cada equipo", "Cómo se jugó", "Reglas y datos"]);
+    expect(h2[4]).toMatch(/^Todos los eventos \(\d+\)$/);
+    // removed from the central column (the ad-1.0 note lives folded in «Reglas y datos» › Fidelidad)
     const centro = screen.getByRole("tabpanel");
-    for (const t of [/Evento por evento/, /Origen de los datos/, /versión anterior/, /①|②|③|④/])
+    for (const t of [/Evento por evento/, /Origen de los datos/, /①|②|③|④/])
       expect(within(centro).queryByText(t)).not.toBeInTheDocument();
     expect(screen.queryByText(/Evento por evento|Origen de los datos/)).not.toBeInTheDocument();
   });
@@ -44,11 +44,15 @@ describe("Partida · Repetición", () => {
     expect(fila).toContainElement(vivo);
   });
 
-  it("la leyenda del Gantt va plegada y la nota ad-1.0 en Fidelidad", async () => {
+  it("la leyenda del Gantt va plegada; Reglas y Fidelidad van en «Reglas y datos», fuera del inspector", async () => {
     render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
     const leyenda = (await screen.findByText("Leyenda")).closest("details")!;
     expect(leyenda).not.toHaveAttribute("open");
     expect(document.getElementById("fid")).toHaveTextContent(/versión anterior \(notas_attack_defense, ad-1\.0\)/);
+    const inspector = screen.getByRole("complementary", { name: "Evento seleccionado" });
+    expect(inspector).not.toContainElement(document.getElementById("fid"));
+    expect(within(inspector).queryByText("Reglas")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Reglas y datos" })).toBeInTheDocument();
   });
 
   it("las tarjetas de equipo no llevan subtítulo: la ayuda va en <abbr title>", async () => {
