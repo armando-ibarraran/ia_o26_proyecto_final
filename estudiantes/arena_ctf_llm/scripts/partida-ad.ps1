@@ -22,5 +22,5 @@ docker compose @dc up -d --build --wait --wait-timeout 180 ad-rojo ad-azul litel
 if ($LASTEXITCODE -ne 0) { throw 'No arrancaron los servicios CTF' }
 $extra = @()
 if ($Baseline) { $extra += '--baseline' }
-docker compose @dc run --rm --no-deps orquestador python /ctf/partida.py --segundos $Segundos --rondas $Rondas @extra
+docker compose @dc run --build --rm --no-deps orquestador python /ctf/partida.py --segundos $Segundos --rondas $Rondas @extra
 if ($LASTEXITCODE -ne 0) { throw 'La partida falló' }

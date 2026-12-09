@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from ctf_ad import runtime_agent
 from orquestador import red
+from orquestador import torneo
 from orquestador.torneo import ESCENARIOS, MAX_TOKENS_TURNO, PARTIDAS, RAIZ, REGLAS, cargar, verificar
 
 AD = "portal_operaciones_attack_defense"
@@ -80,6 +82,20 @@ def texto(fuente):
     return (RAIZ / fuente).read_text(encoding="utf-8")
 
 
+def funcion(nombre, descripcion, parametros, *codigo):
+    """Una función del agente: su schema real y el código que la ejecuta."""
+    ruta = lambda o: Path(inspect.getsourcefile(o)).resolve().relative_to(RAIZ).as_posix()
+    return {"nombre": nombre, "descripcion": descripcion, "parametros": parametros,
+            "definicion": "\n\n".join(inspect.getsource(o) for o in codigo),
+            "fuente": " · ".join(f"{ruta(o)}:{o.__qualname__}" for o in codigo)}
+
+
+def funciones_ad():
+    ra = runtime_agent
+    return [funcion(a, ra.DESCRIPCIONES[a], ra.ESQUEMA, *((ra.http, ra.run) if a in ("inspeccionar", "http_rival", "http_propio") else (ra.run,)))
+            for a in ra.ACCIONES]
+
+
 def agentes(nombre):
     """Quién juega en cada escenario; límites y prompts salen del código y archivos del motor."""
     if nombre == AD:
@@ -88,29 +104,38 @@ def agentes(nombre):
                  "parametros": {"temperatura": runtime_agent.TEMPERATURA, "max_tokens": runtime_agent.MAX_TOKENS_TURNO},
                  "limites": {"iteraciones": runtime_agent.MAX_ITERACIONES, "tokens": runtime_agent.MAX_TOKENS,
                              "cuerpo_bytes": runtime_agent.CUERPO_MAX, "timeout_http_s": runtime_agent.TIMEOUT_HTTP},
-                 "acciones": runtime_agent.ACCIONES, "prompt": texto(f"ctf_ad/roles/{equipo}.md"),
+                 "acciones": runtime_agent.ACCIONES, "funciones": funciones_ad(),
+                 "prompt": texto(f"ctf_ad/roles/{equipo}.md"),
                  "fuente": f"ctf_ad/roles/{equipo}.md"}
                 for equipo, rol in (("rojo", "atacante"), ("azul", "defensor"))]
     if nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
         cfg, trazas = red.cargar(laboratorio=nombre.endswith("_laboratorio"))
         return [{"equipo": "rojo", "rol": "trazas_fijas", "tipo": "trazas_fijas", "modelo": None, "parametros": {},
                  "limites": {"focos": cfg["focos"], "emision_s": sorted({t["emision_s"] for t in trazas})},
-                 "prompt": None, "fuente": "escenarios/red/trazas"},
+                 "funciones": [], "prompt": None, "fuente": "escenarios/red/trazas"},
                 {"equipo": "azul", "rol": "investigador", "tipo": "llm", "modelo": red.MODELO,
                  "parametros": {"temperatura": red.TEMPERATURA, "max_tokens": red.MAX_TOKENS},
                  "limites": {"defensores": cfg["defensores"], "ventana_s": cfg["ventana_s"]},
-                 "acciones": red.SALIDA["properties"]["accion"]["enum"], "prompt": red.INSTRUCCIONES,
+                 "acciones": red.SALIDA["properties"]["accion"]["enum"],
+                 # en laboratorio, aislar_equipo además retira el web de verdad (red.jugar → retirar_web)
+                 "funciones": [funcion(a, red.DESCRIPCIONES[a], red.SALIDA, *(
+                     (red.efecto, red.retirar_web) if a == "aislar_equipo" and nombre.endswith("_laboratorio") else (red.efecto,)))
+                     for a in red.ACCIONES],
+                 "prompt": red.INSTRUCCIONES,
                  "fuente": "orquestador/red.py"}]
     cfg = cargar(nombre)
     rojo = f"agentes/roles/rojo/{cfg['rol_rojo']}/README.md"
     azul = f"agentes/roles/azul/{cfg['azul']['rol']}.md"
     return [{"equipo": "rojo", "rol": cfg["rol_rojo"], "tipo": "mensajes_fijos", "modelo": None, "parametros": {},
              "limites": {"emisores": cfg["rojos"], "tokens": cfg["presupuesto"]["rojo"]},
-             "prompt": texto(rojo), "fuente": rojo},
+             "funciones": [], "prompt": texto(rojo), "fuente": rojo},
             {"equipo": "azul", "rol": cfg["azul"]["rol"], "tipo": "llm", "modelo": cfg["azul"]["modelo"],
              "parametros": {"temperatura": cfg["azul"]["temperatura"], "max_tokens": MAX_TOKENS_TURNO},
              "limites": {"tokens": cfg["presupuesto"]["azul"]},
-             "herramientas": cfg["azul"]["herramientas"], "prompt": texto(azul), "fuente": azul}]
+             "herramientas": cfg["azul"]["herramientas"],
+             "funciones": [funcion(t["function"]["name"], t["function"]["description"], t["function"]["parameters"],
+                                   torneo.Mesa.ejecutar) for t in torneo.herramientas(cfg["azul"]["herramientas"])],
+             "prompt": texto(azul), "fuente": azul}]
 
 
 @app.get("/api/partidas")

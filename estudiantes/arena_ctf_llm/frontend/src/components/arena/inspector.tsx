@@ -12,6 +12,8 @@ export function Inspector({
 }: Omit<React.ComponentProps<"aside">, "title"> & { tag?: React.ReactNode; title?: React.ReactNode }) {
   return (
     <aside className={cn("bg-surface border-l border-border text-ui min-w-0", className)} {...props}>
+      {/* Desde 1101 px el contenido se queda a la vista bajo la barra fija (44 px) al bajar por la partida. */}
+      <div className="lg:sticky lg:top-11 lg:max-h-[calc(100dvh-2.75rem)] lg:overflow-y-auto min-w-0">
       {(tag || title) && (
         <div className="flex items-center gap-1.5 px-2.5 py-2 border-b border-border font-semibold min-w-0">
           {tag && <Pill shape="tag">{tag}</Pill>}
@@ -19,6 +21,7 @@ export function Inspector({
         </div>
       )}
       {children}
+      </div>
     </aside>
   );
 }

@@ -1,10 +1,9 @@
 import { Canvas } from "@/components/arena/ide-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { CopyCommand } from "@/components/ui/copy-command";
 import { KeyValue } from "@/components/ui/key-value";
 import { PageHead } from "@/components/ui/page-head";
-import { DevNote, Pill } from "@/components/ui/pill";
+import { Play } from "lucide-react";
 import { TeamSquare } from "@/components/ui/team-square";
 import { ESCENARIOS } from "@/data/escenarios";
 import { escenarios, type Escenario } from "@/lib/api";
@@ -28,7 +27,7 @@ export function Escenarios() {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Escenarios" question="¿Qué se puede jugar y cómo?" source="GET /api/escenarios" />
+        <PageHead title="Lanzar" question="¿Qué modo quieres jugar y cómo se gana?" source="GET /api/escenarios" />
         {r.estado === "cargando" && <Cargando />}
         {r.estado === "error" && <ErrorPanel error={r.error} />}
         <div className="grid grid-cols-2 gap-3 min-w-0 max-md:grid-cols-1">
@@ -48,7 +47,6 @@ export function Escenarios() {
                       [<Equipo t="rojo" />, E.rojoFicha ?? E.rojo],
                       [<Equipo t="azul" />, E.azul],
                       ["Puntaje", E.pts],
-                      [<span className="flex items-center gap-2">Lanzar <DevNote /></span>, <div className="grid gap-2 min-w-0">{E.cmd.map((c) => <CopyCommand key={c} command={c} />)}</div>],
                       ...(delPanel.length
                         ? [["Del panel", <ul className="grid gap-1 m-0 p-0 list-none">{delPanel.map((e) => (
                             <li key={e.nombre}><code className="bg-transparent p-0 font-mono text-2xs text-text-3">{e.nombre}</code> {ficha(e)}</li>
@@ -56,13 +54,11 @@ export function Escenarios() {
                         : []),
                     ]}
                   />
-                  {E.par && (
-                    <p className="m-0 text-sm text-text-2">
-                      {E.par}
-                      {E.aviso && <> <DevNote /> <Pill tone="amber" title={E.aviso[1]}>{E.aviso[0]}</Pill></>}
-                    </p>
-                  )}
-                  <div>
+                  {E.par && <p className="m-0 text-sm text-text-2">{E.par}</p>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="primary" aria-label={`Configurar y lanzar ${E.n}`} onClick={() => ir({ pagina: "lanzar", familia: k })}>
+                      <Play aria-hidden />Configurar y lanzar
+                    </Button>
                     <Button variant="ghost" size="sm" aria-label={`Ver definición de los agentes de ${E.n}`} onClick={() => ir({ pagina: "agentes", ancla: E.agentes })}>
                       Ver definición →
                     </Button>

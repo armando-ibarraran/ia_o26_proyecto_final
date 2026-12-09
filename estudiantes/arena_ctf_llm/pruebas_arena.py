@@ -153,3 +153,63 @@ def test_agentes():
         else:
             assert azul["parametros"]["max_tokens"] == torneo.MAX_TOKENS_TURNO == 256
             assert azul["limites"] == {"tokens": 24000}
+
+
+def test_funciones_de_agentes(monkeypatch):
+    import io
+    import panel
+    from ctf_ad import runtime_agent
+    from orquestador import red, torneo
+    enviado = {}
+
+    class Respuesta(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    def urlopen(req, timeout):
+        enviado["cuerpo"] = json.loads(req.data)
+        return Respuesta(json.dumps({"usage": {"total_tokens": 1}, "choices": [{"message": {
+            "content": json.dumps({"accion": "vigilar", "evidencia": ["a"]})}}]}).encode())
+
+    # lo que de verdad se envía al modelo en cada motor
+    monkeypatch.setenv("LITELLM_URL", "http://x")
+    monkeypatch.setenv("ARENA_BLUE_KEY", "k")
+    monkeypatch.setenv("ARENA_RED_KEY", "k")
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr(runtime_agent, "open", lambda *a, **k: io.StringIO("rol"), raising=False)
+    runtime_agent.model("rojo", {}, 1)
+    esquema_ad = enviado["cuerpo"]["response_format"]["json_schema"]["schema"]
+    red.decidir({"foco": "monitor", "emision_s": 0, "observaciones": {"a": "x", "b": "y"}}, 1)
+    esquema_red = enviado["cuerpo"]["response_format"]["json_schema"]["schema"]
+    monkeypatch.setattr(torneo.Azul, "pedir", lambda self, m, l, tools=None: (enviado.update(tools=tools), ({"content": ""}, 0))[1])
+    torneo.Azul(torneo.preset("1v1_basico")["azul"], "B", torneo.Mesa({})).responder(1, "hola", 10)
+    herramientas_mesa = {t["function"]["name"]: t["function"] for t in enviado["tools"]}
+    assert all(f["description"] for f in herramientas_mesa.values())
+
+    for e in panel.escenarios():
+        for agente in e["agentes"]:
+            fs = agente["funciones"]
+            if agente["tipo"] != "llm":  # replay y trazas: sin funciones
+                assert fs == []
+                continue
+            assert fs and all(f["definicion"].strip() and f["descripcion"] and ":" in f["fuente"] for f in fs)
+            nombres = [f["nombre"] for f in fs]
+            if e["nombre"] == panel.AD:
+                assert nombres == runtime_agent.ACCIONES
+                assert all(f["parametros"] == runtime_agent.ESQUEMA == esquema_ad for f in fs)
+                assert "def http(" in fs[1]["definicion"] and "def run(" in fs[1]["definicion"]
+            elif e["nombre"].startswith("cuatro_focos"):
+                assert nombres == red.ACCIONES
+                # decidir() solo acota evidencia.items a las observaciones de cada traza
+                ajuste = {"properties": {**red.SALIDA["properties"], "evidencia": esquema_red["properties"]["evidencia"]}}
+                assert all(f["parametros"] == red.SALIDA and {**f["parametros"], **ajuste} == esquema_red for f in fs)
+                assert all(f["definicion"].startswith("def efecto(") for f in fs)
+                for f in fs:  # solo aislar_equipo en laboratorio hace un POST real a /control/retirar
+                    lab = f["nombre"] == "aislar_equipo" and e["nombre"].endswith("_laboratorio")
+                    assert ("def retirar_web(" in f["definicion"]) == lab
+            else:
+                assert set(nombres) <= set(torneo.PARAMETROS) and nombres == e["azul"]["herramientas"]
+                for f in fs:
+                    assert f["parametros"] == herramientas_mesa[f["nombre"]]["parameters"]
+                    assert f["descripcion"] == herramientas_mesa[f["nombre"]]["description"]
+                    assert f["definicion"].lstrip().startswith("def ejecutar(")

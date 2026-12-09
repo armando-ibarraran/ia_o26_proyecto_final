@@ -11,8 +11,8 @@ export function StripItem({ k, children, className }: { k: React.ReactNode; chil
   );
 }
 
-/** .pa2-strip — «① Marcador en este momento»: scenario, result, score (with its breakdown) and the
- *  chain seal, read left to right; `end` (the Replay / En vivo mode) always goes on the right. */
+/** .pa2-strip — the «Resultado» step: scenario, winner, score and the chain seal, read left to
+ *  right; `end` (the LivePill of a match in progress) always goes on the right. */
 export function MatchStrip({ children, end, className }: { children: React.ReactNode; end?: React.ReactNode; className?: string }) {
   return (
     <div

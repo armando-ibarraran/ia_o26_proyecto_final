@@ -39,3 +39,5 @@ services:
     networks: [arena, laboratorio]
     environment:
       ARENA_LAB_REAL: "1"
+  lanzador:
+    networks: [arena, lanzador, laboratorio]

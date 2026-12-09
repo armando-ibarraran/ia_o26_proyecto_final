@@ -1,16 +1,16 @@
 import * as React from "react";
-import { FileText, LayoutGrid, Network, SquareTerminal } from "lucide-react";
+import { Activity, BookOpen, LayoutGrid, Play } from "lucide-react";
 import { IdeShell } from "@/components/arena/ide-shell";
 import { Rail, RailButton } from "@/components/ui/rail";
 import { ThemeSelect } from "@/components/ui/theme-select";
 import { Topbar } from "@/components/ui/topbar";
 import { ir, useRuta, type Pagina } from "./comun";
 
-const RIEL: Array<[Exclude<Pagina, "partida">, string, React.ReactNode]> = [
-  ["partidas", "Partidas", <LayoutGrid aria-hidden />],
-  ["escenarios", "Escenarios", <FileText aria-hidden />],
-  ["agentes", "Agentes", <Network aria-hidden />],
-  ["sandbox", "Sandbox", <SquareTerminal aria-hidden />],
+const RIEL: Array<[Exclude<Pagina, "partida" | "lanzar">, string, React.ReactNode]> = [
+  ["partidas", "Historial", <LayoutGrid aria-hidden />],
+  ["escenarios", "Lanzar", <Play aria-hidden />],
+  ["agentes", "Definiciones", <BookOpen aria-hidden />],
+  ["sandbox", "Estado", <Activity aria-hidden />],
 ];
 
 /** Frame of every page: topbar (title, page actions, theme), rail and the IDE screen. */
@@ -28,7 +28,7 @@ export function Marco({
   children: React.ReactNode;
 }) {
   const ruta = useRuta();
-  const actual = ruta.pagina === "partida" ? "partidas" : ruta.pagina;
+  const actual = ruta.pagina === "partida" ? "partidas" : ruta.pagina === "lanzar" ? "escenarios" : ruta.pagina;
   return (
     <IdeShell
       topbar={<Topbar title={titulo} sticky>{acciones}<ThemeSelect /></Topbar>}

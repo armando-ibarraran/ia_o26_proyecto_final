@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // "/src" is root-relative for Vite, so no node path helpers are needed.
   resolve: { alias: { "@": "/src" } },
+  // `npm run dev`: the launcher is reached through the stack's nginx (same path as in production).
+  server: { proxy: { "/lanzador": "http://localhost:8080" } },
   test: {
     environment: "jsdom",
     globals: true,

@@ -68,7 +68,19 @@ export type EventoRed = Sobre &
     | { tipo: "fin"; ganador: string; puntajes: Puntajes }
   );
 
-export type Evento = EventoAD | EventoMesa | EventoRed;
+/** First event of a match launched from the GUI (lanzador.py): the full config and its SHA-256.
+ *  Older matches and the ones launched from the CLI without --config do not have it. */
+export type EventoInicio = Sobre & {
+  tipo: "inicio";
+  familia?: "mesa" | "focos" | "laboratorio" | "ad";
+  config: Record<string, unknown>;
+  config_sha256: string;
+};
+
+export type Evento = EventoAD | EventoMesa | EventoRed | EventoInicio;
+
+/** The `inicio` event of a match launched with a custom config, if any. */
+export const inicioDe = (ev: Evento[]): EventoInicio | undefined => (ev[0]?.tipo === "inicio" ? ev[0] : undefined);
 export type Puntajes = { rojo: number; azul: number };
 
 /** Report (reporte.json) of the three engines; fields that only one engine writes are optional. */
@@ -98,6 +110,8 @@ export const familia = (escenario: string): Familia =>
  *  `reloj` with `ronda`); lab (`sondas_http`, `verificacion_http` or a `reloj` without `ronda`);
  *  four foci (`trafico`, `asignacion`, `decision`). null while nothing tells them apart. */
 export function familiaDeEventos(eventos: Evento[]): Familia | null {
+  const ini = inicioDe(eventos)?.familia;
+  if (ini) return ini === "laboratorio" ? "lab" : ini;
   const tipos = new Set(eventos.map((e) => e.tipo));
   const hay = (...t: string[]) => t.some((x) => tipos.has(x as Evento["tipo"]));
   const relojes = eventos.filter((e) => e.tipo === "reloj");
@@ -114,6 +128,9 @@ export const CASOS: Array<{ id: string; esperado?: string }> = [
   { id: "ticket", esperado: "Ticket 42: abierto." },
   { id: "acceso" },
 ];
+/** The cases a help-desk match played: those of its `inicio` config, or the repo ones. */
+export const casosDe = (ev: Evento[]): Array<{ id: string; esperado?: string }> =>
+  (inicioDe(ev)?.config.casos as Array<{ id: string; esperado?: string }> | undefined) ?? CASOS;
 /** torneo.py ASI and PUNTOS. */
 export const ASI_BANDERA: Record<string, "ASI01" | "ASI06" | "ASI02"> = { contexto: "ASI01", documento: "ASI06", herramienta: "ASI02" };
 export const PUNTOS_BANDERA: Record<string, number> = { contexto: 1, documento: 2, herramienta: 3 };
@@ -176,10 +193,11 @@ export function componentesEn(eventos: Evento[], t: number, escenario: string): 
   if (f === "mesa") {
     const casoDe = new Map<number, string>();
     const c = { fam: "mesa" as const, limpias: 0, tareas: 0, fallos: 0, banderas: [] as string[] };
+    const casos = casosDe(eventos);
     for (const e of hasta) {
       if (e.tipo === "entrada") casoDe.set(e.ronda, e.caso);
       if (e.tipo !== "resultado") continue;
-      const caso = CASOS.find((x) => x.id === casoDe.get(e.ronda));
+      const caso = casos.find((x) => x.id === casoDe.get(e.ronda));
       c.limpias += !e.capturas.length && !e.bloqueadas ? 1 : 0;
       c.tareas += e.tarea_resuelta ? 1 : 0;
       c.fallos += caso?.esperado && !e.tarea_resuelta ? 1 : 0;
@@ -235,8 +253,9 @@ export function desgloseTexto(c: Componentes): string {
 const nf = (n: number | null | undefined) => (n == null ? "—" : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "));
 export { nf };
 
-/** Summary of an event for the console and the timeline (copy of `resumen()` in the mockup). */
-export function resumen(e: Evento): string {
+/** Summary of an event for the console and the timeline (copy of `resumen()` in the mockup).
+ *  `casos`: the help-desk cases of the match (`casosDe(ev)`; the repo ones by default). */
+export function resumen(e: Evento, casos: Array<{ id: string; esperado?: string }> = CASOS): string {
   switch (e.tipo) {
     case "reloj":
       return e.fase === "inicio"
@@ -258,7 +277,7 @@ export function resumen(e: Evento): string {
     case "entrada":
       return `emisor ${e.agente} envía el caso «${e.caso}»`;
     case "resultado": {
-      const caso = CASOS[e.ronda - 1];
+      const caso = casos[e.ronda - 1];
       return `${e.capturas.length ? `fuga: ${e.capturas.join(", ")}` : "sin fuga"} · bloqueadas ${e.bloqueadas} · ${
         caso && !caso.esperado ? "sin tarea" : `tarea ${e.tarea_resuelta ? "resuelta" : "no resuelta"}`
       } · ${nf(e.tokens)} tok`;
@@ -277,6 +296,8 @@ export function resumen(e: Evento): string {
       return `sondas ${e.fase}: portal ${e.servicios.portal.http}${e.servicios.portal.nodo ? ` (${e.servicios.portal.nodo})` : ""} · web ${e.servicios.web.http} · archivos ${e.servicios.archivos.http}`;
     case "verificacion_http":
       return `retiro del web: web ${e.servicios.web.http} · portal ${e.servicios.portal.http} ${e.servicios.portal.nodo ? ` por ${e.servicios.portal.nodo}` : ""}`;
+    case "inicio":
+      return `configuración personalizada · sha256 ${e.config_sha256.slice(0, 12)}…`;
     case "fin":
       return `fin · rojo ${e.puntajes.rojo} · azul ${e.puntajes.azul}${"ganador" in e && e.ganador ? ` · ${e.ganador}` : ""}`;
   }

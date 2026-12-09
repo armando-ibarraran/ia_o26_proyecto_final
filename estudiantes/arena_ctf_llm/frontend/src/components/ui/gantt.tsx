@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Check, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** .gantt — timeline in seconds (or turns in the help desk). Positions are percentages of the
@@ -57,34 +58,71 @@ export function GanttBar({
   return <span aria-hidden className={cn(ganttBarVariants({ tone }), className)} style={pos(start, width)} />;
 }
 
-/** A mark with a `surface` halo so it reads over the bars. `future` dims it (after the player's
- *  cursor) and `current` outlines it (the event open in the inspector). With `onClick` it is a
- *  real button (Enter and Space work); `label` is its accessible name and title. */
-export const ganttMarkVariants = cva(
-  "absolute top-0.5 -translate-x-1/2 p-0 border-0 bg-transparent text-lede leading-5.5 text-shadow-halo",
-  {
-    variants: {
-      tone: {
-        flag: "text-amber-ink",
-        hit: "text-red-ink",
-        def: "text-purple-ink",
-        sim: "text-text-3",
-        msg: "text-accent-ink",
-        ok: "text-green-ink",
-        err: "text-red-ink",
-        ref: "text-text-2",
-      },
-      future: { true: "opacity-25", false: "" },
-      current: { true: "outline-2 outline-accent outline-offset-1 rounded-xs", false: "" },
+/** A mark drawn with tokens, never a text glyph: `forma` is a CSS shape (or a 12 px lucide icon on
+ *  a `surface` disc) in the color of `tone`, with a `surface` halo so it reads over the bars.
+ *  `future` dims it (after the player's cursor) and `current` outlines it (the event open in the
+ *  inspector). With `onClick` it is a real button (Enter and Space work); `label` is its
+ *  accessible name and title. */
+export const ganttMarkVariants = cva("grid place-items-center size-3.5 shrink-0 p-0 border-0 bg-transparent", {
+  variants: {
+    tone: {
+      flag: "text-amber-ink",
+      hit: "text-red-ink",
+      def: "text-purple-ink",
+      sim: "text-text-3",
+      msg: "text-accent-ink",
+      ok: "text-green-ink",
+      err: "text-red-ink",
+      ref: "text-text-2",
     },
-    defaultVariants: { tone: "msg", future: false, current: false },
+    forma: {
+      punto: "",
+      rombo: "",
+      "rombo-vacio": "",
+      cuadrado: "",
+      barra: "",
+      fin: "",
+      ok: "rounded-full bg-surface",
+      caido: "rounded-full bg-surface",
+      error: "rounded-full bg-surface",
+    },
+    future: { true: "opacity-25", false: "" },
+    current: { true: "outline-2 outline-accent outline-offset-1 rounded-xs", false: "" },
   },
-);
+  defaultVariants: { tone: "msg", forma: "punto", future: false, current: false },
+});
 export type GanttMarkTone = NonNullable<VariantProps<typeof ganttMarkVariants>["tone"]>;
+export type GanttForma = NonNullable<VariantProps<typeof ganttMarkVariants>["forma"]>;
+
+// what goes inside: a shape in `bg-current` / `border-current`, or an icon
+const DENTRO: Record<GanttForma, string | LucideIcon> = {
+  punto: "size-2 rounded-full bg-current ring-2 ring-surface",
+  rombo: "size-2 rotate-45 bg-current ring-2 ring-surface",
+  "rombo-vacio": "size-2 rotate-45 border-2 border-current bg-surface",
+  cuadrado: "size-2.5 border-2 border-current bg-surface",
+  barra: "w-0.5 h-3.5 bg-current",
+  fin: "size-2.5 bg-current ring-2 ring-surface",
+  ok: Check,
+  caido: X,
+  error: X,
+};
+export const GANTT_FORMAS = Object.keys(DENTRO) as GanttForma[];
+
+function Forma({ forma }: { forma: GanttForma }) {
+  const d = DENTRO[forma];
+  if (typeof d === "string") return <span aria-hidden className={d} />;
+  const Icono = d;
+  return <Icono aria-hidden className="size-3" strokeWidth={3} />;
+}
+
+/** The shape alone (the legend uses it next to its text). Decorative: the text says what it is. */
+export function GanttGlyph({ forma = "punto", tone, className }: { forma?: GanttForma; tone?: GanttMarkTone; className?: string }) {
+  return <span aria-hidden className={cn(ganttMarkVariants({ tone, forma }), className)}><Forma forma={forma} /></span>;
+}
 
 export function GanttMark({
   at,
-  symbol,
+  forma = "punto",
   tone,
   label,
   future,
@@ -93,19 +131,20 @@ export function GanttMark({
   className,
 }: {
   at: number;
-  symbol: string;
   label: string;
   onClick?: () => void;
   className?: string;
 } & VariantProps<typeof ganttMarkVariants>) {
-  const cls = cn(ganttMarkVariants({ tone, future, current }), onClick ? "cursor-pointer" : "cursor-default", className);
+  const f = forma ?? "punto";
+  const cls = cn(ganttMarkVariants({ tone, forma: f, future, current }), "absolute top-1/2 -translate-x-1/2 -translate-y-1/2",
+    onClick ? "cursor-pointer" : "cursor-default", className);
   if (onClick)
     return (
       <button type="button" className={cls} style={pos(at)} aria-label={label} title={label} onClick={onClick}>
-        {symbol}
+        <Forma forma={f} />
       </button>
     );
-  return <span className={cls} style={pos(at)} role="img" aria-label={label} title={label}>{symbol}</span>;
+  return <span className={cls} style={pos(at)} role="img" aria-label={label} title={label}><Forma forma={f} /></span>;
 }
 
 /** .v3-cur — the player's position t: a 2 px accent line across the row. */

@@ -34,9 +34,13 @@ import { Topbar } from "@/components/ui/topbar";
 import { Rail, RailButton } from "@/components/ui/rail";
 import { MatchStrip, StripItem } from "@/components/arena/match-strip";
 import { Lane, Lanes } from "@/components/arena/lanes";
-import { AgentCard, SourceFold } from "@/components/arena/agent-card";
+import { AgentCard, FunctionList, SourceFold } from "@/components/arena/agent-card";
 import { Inspector, InspectorSection } from "@/components/arena/inspector";
 import { Canvas, IdeShell } from "@/components/arena/ide-shell";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Names the examples assume are in scope.
 function useScope() {
@@ -80,7 +84,7 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
       <>
 <SegmentedControl aria-label="Modo de la partida" value="replay"
   options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "La partida ya terminó", describedBy: "live-why" }]} />
-<span id="live-why">La partida ya terminó</span>
+<span id="live-why" hidden>La partida ya terminó</span>
       </>
     );
   }],
@@ -206,7 +210,7 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
       <>
 <Console>
   <ConsoleHead>
-    <h2>④ Todos los eventos (12 de 71)</h2>
+    <h2>Cómo se jugó</h2>
     <ConsoleFilters><label htmlFor="f-q">Quién</label><Select defaultValue="todos"><SelectTrigger id="f-q" width="auto"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">todos</SelectItem></SelectContent></Select></ConsoleFilters>
   </ConsoleHead>
   <ConsoleBody role="region" aria-label="Eventos de la partida" tabIndex={0}>
@@ -229,9 +233,9 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
   </GanttRow>
   <GanttRow label={<><TeamSquare team="rojo" />Rojo</>}>
     <GanttCursor at={60} />
-    <GanttMark at={6.2} symbol="★" tone="flag" label="s 1.86 · rojo · capturar · bandera aceptada" current onClick={() => setSel(12)} />
-    <GanttMark at={56} symbol="★" tone="flag" label="s 16.82 · rojo · capturar · bandera aceptada" />
-    <GanttMark at={70} symbol="•" tone="msg" label="s 21.0 · rojo · leer → 200" future />
+    <GanttMark at={6.2} forma="rombo" tone="flag" label="s 1.86 · rojo · capturar · bandera aceptada" current onClick={() => setSel(12)} />
+    <GanttMark at={56} forma="rombo" tone="flag" label="s 16.82 · rojo · capturar · bandera aceptada" />
+    <GanttMark at={70} forma="punto" tone="msg" label="s 21.0 · rojo · leer → 200" future />
   </GanttRow>
 </Gantt>
       </>
@@ -270,7 +274,7 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     void sel; void setSel; void t; void setT;
     return (
       <>
-<EmptyState title="Sin partidas todavía"><CopyCommand command="make partida E=1v1_basico" /></EmptyState>
+<EmptyState title="Sin partidas todavía" action={<Button variant="primary" size="sm">Ir a Escenarios</Button>}>Elige un escenario, configúralo y lánzalo desde la página Escenarios.</EmptyState>
       </>
     );
   }],
@@ -279,8 +283,8 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     void sel; void setSel; void t; void setT;
     return (
       <>
-<VerifiedBadge>✓ 2 aceptadas</VerifiedBadge>
-<VerifiedBadge status="rejected">✗ 9 rechazadas</VerifiedBadge>
+<VerifiedBadge>2 aceptadas</VerifiedBadge>
+<VerifiedBadge status="rejected">9 rechazadas</VerifiedBadge>
       </>
     );
   }],
@@ -359,7 +363,10 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     void sel; void setSel; void t; void setT;
     return (
       <>
-<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}>
+<AgentCard id="ag-ad-rojo" team="rojo" name="Rojo · atacante" type="LLM" items={[["Parámetros", "temperature 0 · max_tokens 256"]]}
+  summary={{ que: "Ataca el portal de azul.", porque: "Cada captura vale 10 puntos.", como: "Elige una acción por turno." }}>
+  <FunctionList title="Acciones" items={[{ nombre: "capturar", descripcion: "Presenta valor como bandera del rival; el árbitro la verifica.",
+    parametros: { type: "object", properties: { valor: { type: "string" } }, required: ["valor"] }, definicion: "def run(task): …" }]} />
   <SourceFold summary="Prompt de sistema" path="ctf_ad/roles/rojo.md" text="Eres ROJO: atacante de una red de operaciones CTF local." />
 </AgentCard>
       </>
@@ -386,6 +393,18 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
   console={<Console>…</Console>} inspector={<Inspector aria-label="Inspector">…</Inspector>}>
   <Canvas><PageHead title="Attack-defense · 075313d5" question="Los dos equipos tienen las mismas herramientas; cambia el rol." /></Canvas>
 </IdeShell>
+      </>
+    );
+  }],
+  ["ejemplo 32", function Example() {
+    const { sel, setSel, t, setT } = useScope();
+    void sel; void setSel; void t; void setT;
+    return (
+      <>
+<Field id="c-temp" label="Temperatura" help="Entre 0 y 2."><Input type="number" min={0} max={2} step={0.1} defaultValue={0} /></Field>
+<Field id="c-prompt" label="Prompt de sistema" aside="12 / 16 384" error="No puede ir vacío."><Textarea mono defaultValue="" /></Field>
+<Field id="c-modelo" label="Modelo">{(c) => <Select defaultValue="blue"><SelectTrigger {...c}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="blue">blue</SelectItem></SelectContent></Select>}</Field>
+<span className="flex items-center gap-2"><Checkbox id="c-bd" defaultChecked /><label htmlFor="c-bd" className="font-mono">consultar_bd</label></span>
       </>
     );
   }],

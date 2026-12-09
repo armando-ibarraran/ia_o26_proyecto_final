@@ -23,11 +23,33 @@ export function TableBody({ className, ...props }: React.ComponentProps<"tbody">
   return <tbody className={cn("[&>tr:last-child>td]:border-b-0", className)} {...props} />;
 }
 
-export function TableRow({ selected, className, ...props }: React.ComponentProps<"tr"> & { selected?: boolean }) {
+export const tableRowVariants = cva("hover:[&>td]:bg-surface-2 data-[selected]:[&>td]:bg-accent-soft", {
+  variants: { interactiva: { true: "cursor-pointer focus-within:[&>td]:bg-surface-2", false: "" } },
+  defaultVariants: { interactiva: false },
+});
+
+/** `interactiva`: a click anywhere on the row is forwarded to its first button or link (its main
+ *  action, the only tab stop). No stretched link: WebKit may not take a <tr> as the containing
+ *  block, and the overlay would open another row. A click on a control, or one that ends a text
+ *  selection (copying the id), is left alone. */
+export function TableRow({
+  selected,
+  interactiva,
+  className,
+  onClick,
+  ...props
+}: React.ComponentProps<"tr"> & { selected?: boolean } & VariantProps<typeof tableRowVariants>) {
+  const reenviar = (e: React.MouseEvent<HTMLTableRowElement>) => {
+    onClick?.(e);
+    if (e.defaultPrevented || (e.target as HTMLElement).closest("a, button, input, select, textarea")) return;
+    if (window.getSelection()?.toString()) return;
+    e.currentTarget.querySelector<HTMLElement>("a, button")?.click();
+  };
   return (
     <tr
       data-selected={selected || undefined}
-      className={cn("hover:[&>td]:bg-surface-2 data-[selected]:[&>td]:bg-accent-soft", className)}
+      className={cn(tableRowVariants({ interactiva }), className)}
+      onClick={interactiva ? reenviar : onClick}
       {...props}
     />
   );

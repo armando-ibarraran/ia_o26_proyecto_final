@@ -27,9 +27,12 @@ export type AgenteApi = {
   limites: Record<string, unknown>;
   acciones?: string[];
   herramientas?: string[];
+  /** what the model can call or choose: real JSON Schema and the code that runs it ([] without LLM) */
+  funciones?: FuncionApi[];
   prompt: string | null;
   fuente: string;
 };
+export type FuncionApi = { nombre: string; descripcion: string; parametros?: unknown; definicion?: string; fuente?: string };
 export type Escenario = { nombre: string; agentes: AgenteApi[] } & Record<string, unknown>;
 /** A row of /api/partidas: a finished report, or a match still writing its events. */
 export type EnCurso = { id: string; estado: "en_curso" };

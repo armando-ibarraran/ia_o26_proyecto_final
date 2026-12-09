@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Console, ConsoleBody, ConsoleFilters, ConsoleHead, EventLine } from "@/components/ui/console";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Gantt, GanttBar, GanttCursor, GanttMark, GanttRow } from "@/components/ui/gantt";
+import { Gantt, GanttBar, GanttCursor, GanttGlyph, GanttMark, GanttRow } from "@/components/ui/gantt";
 import { KeyValue } from "@/components/ui/key-value";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { PageHead } from "@/components/ui/page-head";
@@ -23,22 +23,23 @@ import { AsiPill } from "@/components/ui/asi-pill";
 import { ESCENARIOS } from "@/data/escenarios";
 import { ErrorHttp, partidaConEventos, seguirPartida, type Cadena, type FinStream, type Origen } from "@/lib/api";
 import {
-  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, familiaDeEventos, marcadorEn, nf, resumen, type Evento,
+  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, familiaDeEventos, casosDe, inicioDe, marcadorEn, nf, resumen, type Evento,
   type Familia, type Reporte,
 } from "@/lib/eventos";
 import { useApi } from "@/lib/use-api";
-import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
-import { ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
+import { AVISO, AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
+import { filtrarLinea, ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
 import { Marco } from "./marco";
 
 type Tab = "repeticion" | "resultado";
 const SELLO: Record<Cadena, SealState> = { integra: "ok", rota: "broken", sin_verificar: "pending" };
 const FALLO_EVENTOS = "El panel no pudo entregar los eventos de esta partida (fallo de red o error del panel distinto de 409). Revisa los logs del panel.";
 const LIVE_TXT = "La partida ya terminó: «En vivo» solo aplica a partidas en curso.";
+const RESULTADO_TXT = "«Resultado final» necesita el reporte, que se escribe al terminar la partida";
 const VERIFICA_AL_FINAL = "Se verifica al terminar la partida";
+const SIN_FILTRO = "Sin eventos con estos filtros.";
 const INCOMPLETA = "Partida incompleta: el motor dejó de escribir sin reporte.";
 const SIN_SEGUIR = "No se pudo seguir la partida (¿terminó, no existe o el panel se reinició?)";
-const AVISO = "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0";
 
 function descargar(id: string, ev: Evento[]) {
   const a = document.createElement("a");
@@ -50,11 +51,21 @@ function descargar(id: string, ev: Evento[]) {
   URL.revokeObjectURL(a.href);
 }
 
-/** Opens «Fidelidad» in the inspector (target of the origin chip). */
+/** Opens «Fidelidad» in «Reglas y datos» (target of the origin chip). */
 function abrirFidelidad() {
   const d = document.getElementById("fid")?.closest("details");
   if (!d) return;
   d.open = true;
+  d.scrollIntoView({ block: "nearest" });
+  d.querySelector("summary")?.focus();
+}
+
+/** Opens «Configuración» in «Reglas y datos» (target of the «config personalizada» chip). */
+function abrirConfig() {
+  const d = document.getElementById("config-partida")?.closest("details");
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: "nearest" });
   d.querySelector("summary")?.focus();
 }
 
@@ -133,7 +144,7 @@ function Migas({ id, rep }: { id: string; rep?: Reporte }) {
   const fam = rep && familia(rep.escenario);
   return (
     <nav aria-label="Migas" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ui min-w-0">
-      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Partidas</Button>
+      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Historial</Button>
       <span aria-hidden className="text-text-2">›</span>
       {fam && (
         <>
@@ -153,7 +164,7 @@ function Vista({ rep, origen, archivo, ev, cadena, fallo, tab, vivo }: {
   const E = ESCENARIOS[fam];
   const sello = (
     <ChainSeal state={SELLO[cadena]} hash={rep.hash_final}
-      why={vivo ? `${VERIFICA_AL_FINAL}: el stream en vivo no verifica la cadena.` : fallo ? FALLO_EVENTOS : cadena === "sin_verificar" && origen === "evidencia" ? "Sin conexión con el panel: la cadena no se pudo verificar (el cliente no la recalcula)." : undefined} />
+      why={vivo?.estado === "abandonada" ? "Sin reporte: la cadena no se puede verificar." : vivo ? `${VERIFICA_AL_FINAL}: el stream en vivo no verifica la cadena.` : fallo ? FALLO_EVENTOS : cadena === "sin_verificar" && origen === "evidencia" ? "Sin conexión con el panel: la cadena no se pudo verificar (el cliente no la recalcula)." : undefined} />
   );
   const cabeza = (
     <>
@@ -162,12 +173,12 @@ function Vista({ rep, origen, archivo, ev, cadena, fallo, tab, vivo }: {
         source={vivo ? "GET /api/partidas/{id}/eventos/stream (SSE)" : "GET /api/partidas/{id} · /eventos"} />
       {origen === "evidencia" && <AvisoRespaldo />}
       {vivo?.estado === "error" && (
-        <div role="status" className={AVISO}>
+        <div role="status" className={AVISO.amber}>
           Se cortó la conexión en vivo con el panel.
           <Button size="sm" onClick={vivo.recargar}>Reconectar</Button>
         </div>
       )}
-      {vivo?.estado === "abandonada" && <div role="status" className={AVISO}>{INCOMPLETA}</div>}
+      {vivo?.estado === "abandonada" && <div role="status" className={AVISO.amber}>{INCOMPLETA}</div>}
     </>
   );
   const tabs = (contenido: React.ReactNode) => (
@@ -175,13 +186,11 @@ function Vista({ rep, origen, archivo, ev, cadena, fallo, tab, vivo }: {
     <Tabs value={tab} onValueChange={(v) => !(vivo && v === "resultado") && ir({ pagina: "partida", id: rep.id, tab: v as Tab })} className="grid gap-2 min-w-0">
       <TabsList aria-label="Vista de la partida">
         <TabsTrigger value="repeticion">Repetición</TabsTrigger>
-        <TabsTrigger value="resultado" aria-disabled={vivo ? true : undefined} aria-describedby={vivo ? "resultado-why" : undefined}>Resultado final</TabsTrigger>
+        <TabsTrigger value="resultado" aria-disabled={vivo ? true : undefined} aria-describedby={vivo ? "resultado-why" : undefined}
+          title={vivo ? RESULTADO_TXT : undefined}>Resultado final</TabsTrigger>
       </TabsList>
-      <p className="m-0 text-sm text-text-2">
-        {tab === "resultado" ? "Reporte que guardó el árbitro" : vivo ? (
-          <>Evento por evento, a medida que llegan · <span id="resultado-why">«Resultado final» necesita el reporte, que se escribe al terminar la partida</span></>
-        ) : "Evento por evento"}
-      </p>
+      {vivo && <span id="resultado-why" hidden>{RESULTADO_TXT}</span>}
+      {tab === "resultado" && <p className="m-0 text-sm text-text-2">Reporte que guardó el árbitro</p>}
       <TabsContent value="repeticion" className="grid gap-3 min-w-0">{tab === "repeticion" && contenido}</TabsContent>
       <TabsContent value="resultado" className="grid gap-3 min-w-0">{tab === "resultado" && contenido}</TabsContent>
     </Tabs>
@@ -253,8 +262,8 @@ function Resultado({ rep, ev, sello, cadena }: { rep: Reporte; ev: Evento[] | nu
 }
 
 /* ===== Repetición ===== */
-const Paso = ({ n, children }: { n: string; children: React.ReactNode }) => (
-  <h2 className="m-0 mt-1 text-sm font-semibold text-text-2">{n} {children}</h2>
+const Paso = ({ children }: { children: React.ReactNode }) => (
+  <h2 className="m-0 mt-1 text-ui font-semibold text-text">{children}</h2>
 );
 const pct = (v: number, max: number) => Math.max(0, Math.min(100, (v / (max || 1)) * 100));
 const campo = (e: Evento) => e as unknown as Record<string, unknown>;
@@ -312,6 +321,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     saltar(Math.min(j, ev.length - 1));
   };
 
+  const casos = casosDe(ev);
   const lado = fam === "ad" ? ladoAD(ev, vis) : fam === "mesa" ? ladoMesa(ev, vis) : ladoRed(vis, fam === "lab", setDetalle);
   const linea: Linea = React.useMemo(
     () => (fam === "ad" ? lineaAD(ev, dur) : fam === "mesa" ? lineaMesa(ev, dur) : lineaRed(ev, dur)),
@@ -330,21 +340,18 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
   );
   // En vivo = follow «now»; Replay = move freely through what already arrived
   const modo = vivo ? (
-    <>
-      {abandonada ? <Pill tone="amber">incompleta</Pill> : <LivePill />}
-      <SegmentedControl aria-label="Modo de la partida" value={pb.sigue ? "vivo" : "replay"}
-        onValueChange={(v) => {
-          if (v === "replay") return pb.soltar();
-          setSel(null);
-          pb.ahora();
-        }}
-        options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo" }]} />
-    </>
+    <SegmentedControl aria-label="Modo de la partida" value={pb.sigue ? "vivo" : "replay"}
+      onValueChange={(v) => {
+        if (v === "replay") return pb.soltar();
+        setSel(null);
+        pb.ahora();
+      }}
+      options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo" }]} />
   ) : (
     <>
       <SegmentedControl aria-label="Modo de la partida" value="replay"
         options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: LIVE_TXT, describedBy: "live-why" }]} />
-      <span id="live-why" className="text-sm text-text-2">La partida ya terminó</span>
+      <span id="live-why" hidden>La partida ya terminó</span>
     </>
   );
 
@@ -370,24 +377,55 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     </>
   );
 
+  // the same filters (same predicate) hide marks, and with «Equipo» the lanes left empty; the referee stays
+  const lineaVis = filtrarLinea(linea, ev, pasa, quien !== "todos");
+  const sinMarcas = lineaVis.carriles.every((c) => c.marks.length === 0);
+
+  // bottom panel (IDE style): head with the filters, then player + timeline (fixed) and the event list (scrolls)
   const consola = (
-    <Console>
+    <Console aria-labelledby="como-h">
       <ConsoleHead>
-        <h2 className="m-0 px-1 py-2 text-ui font-semibold">④ Todos los eventos ({last + 1 < ev.length ? `${last + 1} de ${ev.length}` : ev.length})</h2>
+        <h2 id="como-h" className="m-0 px-1 py-2 text-ui font-semibold">Cómo se jugó</h2>
         <ConsoleFilters>
           {filtro(conAgente ? "Quién" : "Equipo", "f-quien", quien, setQuien, opQuien)}
           {filtro("Tipo", "f-tipo", tipo, setTipo, opTipo)}
         </ConsoleFilters>
       </ConsoleHead>
+      <div className="grid gap-2 px-2.5 py-2 border-b border-border min-w-0">
+        <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing || pb.sigue} speed={pb.speed} onSeek={(t) => irA(t)}
+          live={vivo} onNow={vivo && !pb.sigue ? () => { setSel(null); pb.ahora(); } : undefined}
+          onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
+          onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} end={modo} />
+        {sinMarcas ? <p className="m-0 py-2 text-sm text-text-2">{SIN_FILTRO}</p> : (
+          <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>
+            {lineaVis.carriles.map((c) => (
+              <GanttRow key={c.label} label={<><TeamSquare team={c.team} /><span className="truncate">{c.label}</span></>}>
+                {(c.spans ?? []).map((s, k) => <GanttBar key={k} start={pct(s.a, linea.max)} width={pct(s.b - s.a, linea.max)} tone={s.tone} />)}
+                <GanttCursor at={cursorAt} />
+                {c.marks.map((m) => (
+                  <GanttMark key={m.i} at={pct(m.at, linea.max)} forma={m.forma} tone={m.tone} label={m.label}
+                    future={ts[m.i] > T} current={m.i === cur} onClick={() => saltar(m.i)} />
+                ))}
+              </GanttRow>
+            ))}
+          </Gantt>
+        )}
+        <ul aria-label="Leyenda del timeline" className="flex flex-wrap gap-x-4 gap-y-1 m-0 p-0 list-none text-sm text-text-2 min-w-0">
+          {linea.leyenda.map((c) => (
+            <li key={c.texto} className="flex items-center gap-1.5"><GanttGlyph forma={c.forma} tone={c.tone} />{c.texto}</li>
+          ))}
+        </ul>
+      </div>
+      <h2 className="m-0 px-3 pt-3 pb-3 text-sm font-semibold text-text-2">Eventos ({lineas.length < ev.length ? `${lineas.length} de ${ev.length}` : ev.length})</h2>
       <ConsoleBody ref={body} role="region" aria-label="Eventos de la partida" tabIndex={0}>
         {lineas.length === 0 && (
-          <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : "Sin eventos con estos filtros."}</p>
+          <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : SIN_FILTRO}</p>
         )}
         {lineas.map(([e, i]) => (
           <EventLine key={i} n={i + 1} t={e.segundo != null ? `s ${e.segundo.toFixed(3)}` : `turno ${ts[i]}`} type={e.tipo} team={e.equipo}
             who={e.equipo + (e.agente != null ? ` · ${e.agente}` : "")} pressed={i === cur} onClick={() => saltar(i)}
             extra={e.tipo === "resultado" ? e.capturas.map((k) => <AsiPill key={k} code={ASI_BANDERA[k]} />) : undefined}>
-            {resumen(e)}
+            {resumen(e, casos)}
           </EventLine>
         ))}
       </ConsoleBody>
@@ -399,23 +437,40 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     : origen === "panel"
     ? "Reporte y eventos del panel (GET /api/partidas/{id} y /eventos). El panel recalculó la cadena antes de entregarlos."
     : `Sin conexión con el panel: reporte y eventos de la evidencia guardada (${archivo}). La cadena no se verificó; el cliente no la recalcula.`;
+  // the inspector shows only what changes with the selection; rules and data origin live in «Reglas y datos»
   const inspector = (
-    <Inspector aria-label="Inspector" tag="inspector" title={corto(rep.id)}>
-      <InspectorSection title="Evento">
+    <Inspector aria-label="Evento seleccionado" tag="inspector" title="Evento seleccionado">
+      <div className="grid gap-2 px-2.5 py-2.5 min-w-0">
         {detalle ?? (cur >= 0 ? <DetalleEvento e={ev[cur]} i={cur} /> : <p className="m-0 text-sm text-text-2">Aún no hay eventos: avanza el reproductor.</p>)}
-      </InspectorSection>
+      </div>
+    </Inspector>
+  );
+  const ini = inicioDe(ev);
+  const reglasYDatos = (
+    <Card>
       <InspectorSection title="Reglas" defaultOpen={false}>
         <KeyValue items={[...reglas(fam, ev, rep), ["Desglose", desgFinal]]} />
       </InspectorSection>
+      {ini && (
+        <InspectorSection title="Configuración" defaultOpen={false}>
+          <div id="config-partida" className="grid gap-2 min-w-0">
+            <p className="m-0 text-sm">Partida lanzada desde la GUI con esta configuración (evento <code>inicio</code>, el primero de la cadena).</p>
+            <KeyValue items={[["sha256", <code className="font-mono text-2xs wrap-anywhere">{ini.config_sha256}</code>]]} />
+            <pre className="m-0 px-3 py-2.5 max-h-96 overflow-auto whitespace-pre-wrap wrap-anywhere bg-surface-2 border border-border rounded-lg font-mono text-sm leading-normal">
+              {JSON.stringify(ini.config, null, 2)}
+            </pre>
+          </div>
+        </InspectorSection>
+      )}
       <InspectorSection title="Fidelidad" defaultOpen={false}>
         <div id="fid" className="grid gap-2">
           <p className="m-0 text-sm">{fidelidad}</p>
           {rep.version_reglas === "ad-1.0" && (
-            <p className="m-0 text-sm">Pantalla diseñada para ad-2.0 (acciones HTTP con método y ruta, evento captura aparte). Estos eventos son ad-1.0: leer / capturar / parchear con aceptada; lo que no traen dice «—».</p>
+            <p className="m-0 text-sm">Las partidas guardadas son de la versión anterior (notas_attack_defense, ad-1.0). Pantalla diseñada para ad-2.0 (acciones HTTP con método y ruta, evento captura aparte). Estos eventos son ad-1.0: leer / capturar / parchear con aceptada; lo que no traen dice «—».</p>
           )}
         </div>
       </InspectorSection>
-    </Inspector>
+    </Card>
   );
 
   return (
@@ -425,44 +480,40 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
         {/* live: announce only the last event received (the console is not a live region) */}
         {vivo && !abandonada && (
           <div role="log" aria-live="polite" aria-label="Último evento" className="sr-only">
-            {ev.length > 0 && `${ev[ev.length - 1].tipo} · ${ev[ev.length - 1].equipo}: ${resumen(ev[ev.length - 1])}`}
+            {ev.length > 0 && `${ev[ev.length - 1].tipo} · ${ev[ev.length - 1].equipo}: ${resumen(ev[ev.length - 1], casos)}`}
           </div>
         )}
         {tabs(
           <>
-            <Paso n="①">Marcador en este momento</Paso>
-            <MatchStrip end={modo}>
+            <Paso>Resultado</Paso>
+            <MatchStrip end={vivo ? (abandonada ? <Pill tone="amber">incompleta</Pill> : <LivePill />) : undefined}>
               <StripItem k="Escenario">
                 <span className="flex flex-wrap items-center gap-2">
                   {vivo ? <span className="text-sm">{E.n}</span> : <span className="font-mono text-sm">{rep.escenario}</span>}{chip}
+                  {ini && (
+                    <button type="button" className="p-0 bg-transparent border-0 cursor-pointer" onClick={abrirConfig}
+                      title="Lanzada desde la GUI con una configuración propia: ver en «Reglas y datos» › Configuración">
+                      <Pill tone="purple">config personalizada</Pill>
+                    </button>
+                  )}
                 </span>
               </StripItem>
-              <StripItem k="Resultado">{terminado ? <Ganador r={rep} /> : <Pill>{abandonada ? "incompleta" : vivo ? "en curso" : "en juego"}</Pill>}</StripItem>
+              <StripItem k="Ganador">{terminado ? <Ganador r={rep} /> : <Pill>{abandonada ? "incompleta" : vivo ? "en curso" : "en juego"}</Pill>}</StripItem>
               <StripItem k="Puntaje">
-                <span className="grid gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2" title={`Desglose: ${desgFinal}`}>
-                    <Marcador p={puntos} />
-                    {!terminado && <Pill tone="amber">parcial</Pill>}
-                  </span>
-                  {terminado && <span className="text-sm font-normal text-text-3 whitespace-normal">{desgFinal}</span>}
+                {/* the formula lives in «Reglas y datos» › Reglas; here it is only the title */}
+                <span className="flex flex-wrap items-center gap-2" title={`Desglose: ${desgFinal}`}>
+                  <Marcador p={puntos} />
+                  {!terminado && <Pill tone="amber">parcial</Pill>}
                 </span>
               </StripItem>
-              <StripItem k={<Term t="cadena">Cadena</Term>}>
-                {vivo ? <span className="grid gap-0.5">{sello}<span className="text-sm font-normal text-text-3">{abandonada ? "Sin reporte: no se puede verificar" : VERIFICA_AL_FINAL}</span></span> : sello}
-              </StripItem>
+              <StripItem k={<Term t="cadena">Cadena</Term>}>{sello}</StripItem>
             </MatchStrip>
-            {rep.version_reglas === "ad-1.0" && (
-              <p className="m-0 text-sm text-text-2">Las partidas guardadas son de la versión anterior (notas_attack_defense, ad-1.0).</p>
-            )}
-            <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-text-2">Origen de los datos:</span>
-              <OriginChip real={origen === "panel"}>{origen === "panel" ? "real" : "evidencia"}</OriginChip>
-              <span className="text-text-2">= {vivo ? "del panel, en vivo, sin verificar" : origen === "panel" ? "del panel, cadena verificada" : "de evidencia/, sin verificar"}</span>
-            </p>
-            <Paso n="②">Qué hizo cada equipo</Paso>
+            <Paso>Reglas y datos</Paso>
+            {reglasYDatos}
+            <Paso>Qué hizo cada equipo</Paso>
             <Lanes>
               {(["rojo", "azul"] as const).map((t) => (
-                <Lane key={t} team={t} tokens={<>{nf(rep.tokens[t])} <Term t="tok" /></>} role={E[t]}
+                <Lane key={t} team={t} tokens={<>{nf(rep.tokens[t])} <Term t="tok" /></>} role={<abbr title={E[t]}>{E.rolCorto[t]}</abbr>}
                   action={
                     <Button variant="ghost" size="sm" aria-label={`Ver definición de agente ${t}`} onClick={() => ir({ pagina: "agentes", ancla: `${E.agentes}-${t}` })}>
                       Ver definición →
@@ -472,28 +523,6 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
                 </Lane>
               ))}
             </Lanes>
-            <Card>
-              <CardHeader>③ Cuándo · {unidad === "turno" ? "turnos" : "segundos"}</CardHeader>
-              <CardBody>
-                <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing || pb.sigue} speed={pb.speed} onSeek={(t) => irA(t)}
-                  live={vivo} onNow={vivo && !pb.sigue ? () => { setSel(null); pb.ahora(); } : undefined}
-                  onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
-                  onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} />
-                <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>
-                  {linea.carriles.map((c) => (
-                    <GanttRow key={c.label} label={<><TeamSquare team={c.team} /><span className="truncate">{c.label}</span></>}>
-                      {(c.spans ?? []).map((s, k) => <GanttBar key={k} start={pct(s.a, linea.max)} width={pct(s.b - s.a, linea.max)} tone={s.tone} />)}
-                      <GanttCursor at={cursorAt} />
-                      {c.marks.map((m) => (
-                        <GanttMark key={m.i} at={pct(m.at, linea.max)} symbol={m.sym} tone={m.tone} label={m.label}
-                          future={ts[m.i] > T} current={m.i === cur} onClick={() => saltar(m.i)} />
-                      ))}
-                    </GanttRow>
-                  ))}
-                </Gantt>
-                <p className="m-0 text-sm text-text-2">{linea.leyenda}</p>
-              </CardBody>
-            </Card>
           </>,
         )}
       </Canvas>
