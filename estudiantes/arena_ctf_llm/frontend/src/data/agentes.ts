@@ -106,7 +106,7 @@ export const AGENTES: GrupoAgentes[] = [
           { k: "Acciones", v: "vigilar · bloquear_origen · aislar_equipo · bloquear_destino", mono: true },
           { k: "Salida", v: "JSON strict {accion, evidencia[]}", mono: true },
         ],
-        prompt: { titulo: "Prompt de sistema", ruta: "orquestador/red.py · decidir()" },
+        prompt: { titulo: "Prompt de sistema", ruta: "orquestador/red.py · INSTRUCCIONES" },
         fuentes: ["escenarios/red/cuatro_focos.yaml", "infra/litellm.yaml"],
       },
     ],

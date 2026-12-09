@@ -1,4 +1,4 @@
-import { eje, marcadorEn, type Evento, type Reporte } from "./eventos";
+import { eje, familiaDeEventos, marcadorEn, type Evento, type Reporte } from "./eventos";
 import ev075 from "@/data/ad-075313d5-eventos.json";
 import rep075 from "@/data/ad-075313d5.json";
 import ev8d1 from "@/data/ad-8d19ec9c-eventos.json";
@@ -75,5 +75,18 @@ describe("marcadorEn con fixtures sintéticos", () => {
     expect(marcadorEn(RED, 0, esc)).toEqual({ rojo: 0, azul: 0 });
     expect(marcadorEn(RED, eje(RED).fin, esc)).toEqual({ rojo: 3, azul: 5 });
     expect(sube(RED, esc)).toBe(true);
+  });
+});
+
+describe("familiaDeEventos (en vivo, sin reporte)", () => {
+  const relojLab: Evento = { anterior: Z, equipo: "azul", agente: "arbitro", tipo: "reloj", segundo: 0, fase: "inicio", limite_s: 20 };
+  it("deduce la familia por los tipos de evento", () => {
+    expect(familiaDeEventos([])).toBeNull();
+    expect(familiaDeEventos(MESA.slice(0, 1))).toBe("mesa");
+    expect(familiaDeEventos((ev075 as Evento[]).slice(0, 1))).toBe("ad");
+    expect(familiaDeEventos(ev8d1 as Evento[])).toBe("ad");
+    expect(familiaDeEventos(RED.slice(0, 1))).toBe("focos");
+    expect(familiaDeEventos([relojLab])).toBe("lab");
+    expect(familiaDeEventos([relojLab, ...RED])).toBe("lab");
   });
 });
