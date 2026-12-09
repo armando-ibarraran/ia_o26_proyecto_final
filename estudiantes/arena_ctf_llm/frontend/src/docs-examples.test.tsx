@@ -417,8 +417,9 @@ describe("ejemplos de docs/componentes.md", () => {
   });
 
   it("cubre cada bloque tsx de la doc, idéntico", () => {
-    const blocks = [...componentesMd.matchAll(/```tsx\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+    const normalizar = (texto: string) => texto.replace(/\r\n/g, "\n");
+    const blocks = [...normalizar(componentesMd).matchAll(/```tsx\n([\s\S]*?)\n```/g)].map((m) => m[1]);
     expect(blocks).toHaveLength(EXAMPLES.length);
-    for (const b of blocks) expect(thisFile).toContain(`\n${b}\n`);
+    for (const b of blocks) expect(normalizar(thisFile)).toContain(`\n${b}\n`);
   });
 });
