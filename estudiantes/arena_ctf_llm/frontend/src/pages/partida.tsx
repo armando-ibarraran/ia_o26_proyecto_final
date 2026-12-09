@@ -407,7 +407,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
           ))}
         </ul>
       </div>
-      <h2 className="m-0 px-3 pt-2 text-sm font-semibold text-text-2">Eventos ({lineas.length < ev.length ? `${lineas.length} de ${ev.length}` : ev.length})</h2>
+      <h2 className="m-0 px-3 pt-3 pb-3 text-sm font-semibold text-text-2">Eventos ({lineas.length < ev.length ? `${lineas.length} de ${ev.length}` : ev.length})</h2>
       <ConsoleBody ref={body} role="region" aria-label="Eventos de la partida" tabIndex={0}>
         {lineas.length === 0 && (
           <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : SIN_FILTRO}</p>
