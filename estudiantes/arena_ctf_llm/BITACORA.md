@@ -28,3 +28,7 @@ No subas caras ni datos personales: el repo es público.
 | 2026-12-09 | F-Retama | Ejecuté en Docker, con el modelo simulado, partidas con parche fino, parche torpe y baseline (paso 6): el parche torpe le costó a azul 7 de 8 checks por lectura_bloqueada. | evidencia/2026-12-09-ad3-mock-paso6-rojo_metodico__azul_reactivo-ce59ebcd11c74b0bbf283599ce298a2f.json |
 | 2026-12-09 | F-Retama | Ejecuté en Docker, con el modelo simulado, una partida con plan y razonamiento activos en nivel de pista 0 (paso 4) y verifiqué que ninguna bandera llega a los eventos. | evidencia/2026-12-09-ad3-mock-paso4-razonamiento-nivel0-017dd52ecd984c06ac46ce88d7bac021.json |
 | 2026-12-09 | F-Retama | Probé el lote escalonado (scripts/lote_ad.py y analizar_lote.py) con el modelo simulado: T0 y T1 completos, reanudación sin repetir corridas y tabla de resultados por condición. | evidencia/lote-mock/resultados.md |
+| 2026-12-09 | Typhoid183 | Corrí en GPU el nivel T0 del lote attack-defense con Qwen3-4B; 8 corridas completadas y criterios mínimos revisados. | evidencia/lote/resultados.md |
+| 2026-12-09 | Typhoid183 | Corrí en GPU el nivel T1 (pistas 0 y 1); 6 corridas completadas. | evidencia/lote/resultados.md |
+| 2026-12-09 | Typhoid183 | Corrí en GPU el nivel T2 (razonamiento, pista 2); 3 corridas completadas. | evidencia/lote/resultados.md |
+| 2026-12-09 | Typhoid183 | Corrí en GPU el nivel T3 (comparación de estrategias, pista 2); 6 corridas completadas. | evidencia/lote/resultados.md |
