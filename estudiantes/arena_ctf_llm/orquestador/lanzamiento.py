@@ -24,11 +24,12 @@ TITULOS = {"mesa": "Mesa de ayuda", "focos": "Cuatro focos", "laboratorio": "Lab
 
 
 def preset_ad():
-    """Lo que hoy juega attack-defense sin flags: 30 s × 2 rondas y las constantes del runtime."""
+    """Lo que hoy juega attack-defense sin flags: 30 s × 2 rondas, las constantes del runtime y,
+    por equipo, las acciones de su rol (ad-3.0: rojo ataca, azul defiende)."""
     equipo = lambda t: {  # noqa: E731
         "prompt": (RAIZ / "ctf_ad/roles" / f"{t}.md").read_text(encoding="utf-8"),
         "modelo": runtime_agent.MODELS[t], "temperatura": runtime_agent.TEMPERATURA,
-        "acciones": [{"nombre": a, "descripcion": runtime_agent.DESCRIPCIONES[a]} for a in runtime_agent.ACCIONES],
+        "acciones": [{"nombre": a, "descripcion": runtime_agent.DESCRIPCIONES[a]} for a in runtime_agent.ROL_ACCIONES[t]],
         "max_iteraciones": runtime_agent.MAX_ITERACIONES, "max_tokens": runtime_agent.MAX_TOKENS}
     return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "rojo": equipo("rojo"), "azul": equipo("azul")}
 
@@ -93,6 +94,8 @@ def catalogo(disponibilidad):
                      "clave": "herramientas" if f == "mesa" else "acciones",
                      "funciones": funciones(f), "obligatorias": ["esperar"] if f == "ad" else [],
                      "modelos": list(ESQUEMA["$defs"]["modelo"]["enum"]), "topes": topes(f), "presets": presets(f)}
+        if f == "ad":
+            salida[f]["acciones_por_equipo"] = runtime_agent.ROL_ACCIONES  # ad-3.0: el resto se rechaza
         if f in ("focos", "laboratorio"):
             salida[f]["oraculo"] = red.ORACULO  # foco → única acción correcta (la GUI avisa si se quita)
     return salida

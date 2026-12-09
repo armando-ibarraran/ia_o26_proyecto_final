@@ -228,8 +228,10 @@ function Resultado({ rep, ev, sello, cadena }: { rep: Reporte; ev: Evento[] | nu
   const desg = ev ? desgloseTexto(componentesEn(ev, eje(ev).fin, rep.escenario))
     : rep.desglose ? desgloseTexto({
       fam: "ad",
-      capturas: { rojo: rep.desglose.rojo.capturas, azul: rep.desglose.azul.capturas },
-      sla: { rojo: rep.desglose.rojo.sla, azul: rep.desglose.azul.sla },
+      asim: rep.version_reglas === "ad-3.0",
+      capturas: { rojo: rep.desglose.rojo.capturas, azul: rep.desglose.azul.capturas ?? 0 },
+      sla: { rojo: rep.desglose.rojo.sla ?? 0, azul: rep.desglose.azul.sla },
+      caidas: rep.desglose.rojo.caidas ?? 0,
     })
     : "—";
   const items: Array<[React.ReactNode, React.ReactNode]> = [

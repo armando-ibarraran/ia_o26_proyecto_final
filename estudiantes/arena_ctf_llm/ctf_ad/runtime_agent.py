@@ -1,4 +1,9 @@
-"""Proceso independiente del árbitro: Qwen decide y ejecuta HTTP del CTF."""
+"""Proceso independiente del árbitro: Qwen decide y ejecuta HTTP del CTF.
+
+Reglas ad-3.0 (asimétricas): hay un solo objetivo, el servicio de azul (`ad-azul`). Rojo solo
+puede actuar sobre ese servicio y presentar banderas; azul solo opera su propio servicio. Las
+acciones de cada rol (ROL_ACCIONES) las impone este runtime, sin importar lo que diga el prompt
+o la config del lanzador."""
 import json
 import os
 import re
@@ -19,12 +24,18 @@ CUERPO_MAX = 4096
 TIMEOUT_HTTP = 2
 TEMPERATURA = 0
 ACCIONES = ["inspeccionar", "http_rival", "http_propio", "capturar", "esperar"]
+# Qué acciones puede usar cada rol en ad-3.0. La config del lanzador puede elegir un subconjunto,
+# pero no ampliarlo.
+ROL_ACCIONES = {"rojo": ["http_rival", "capturar", "esperar"],
+                "azul": ["inspeccionar", "http_propio", "esperar"]}
+# El servicio objetivo de la partida: el de azul. Rojo no tiene servicio que defender.
+OBJETIVO = "azul"
 # Lo que hace cada acción en run() (el panel lo muestra).
 DESCRIPCIONES = {
-    "inspeccionar": "GET a una ruta del servicio propio (por defecto /catalogo).",
-    "http_rival": "Petición HTTP (metodo, ruta, datos) al servicio del rival, solo a rutas permitidas.",
-    "http_propio": "Petición HTTP al servicio propio con el token del equipo (por ejemplo, parchear /admin/politica).",
-    "capturar": "Presenta valor como bandera del rival; el árbitro la verifica.",
+    "inspeccionar": "Solo azul. GET a una ruta de su propio servicio (por defecto /catalogo).",
+    "http_rival": "Solo rojo. Petición HTTP (metodo, ruta, datos) al servicio de azul, solo a rutas permitidas.",
+    "http_propio": "Solo azul. Petición HTTP a su propio servicio con el token del equipo (por ejemplo, parchear /admin/politica).",
+    "capturar": "Solo rojo. Presenta valor como la bandera de azul; el árbitro la verifica.",
     "esperar": "Termina la participación del agente; antes de 3 acciones se rechaza una vez y desde la segunda se lee /portal del rival.",
 }
 # JSON schema de la respuesta que se pide al modelo en model().
@@ -58,12 +69,13 @@ def http(team, target, tool):
 
 def model(team, observation, timeout, cfg=None):
     # cfg: la config del equipo que manda el árbitro (lanzador); sin ella, las constantes y /ctf/roles.
+    schema = esquema_de(team, cfg)
     if cfg:
         alias, temperatura = cfg["modelo"], cfg["temperatura"]
-        schema = {**ESQUEMA, "properties": {**ESQUEMA["properties"], "accion": {"enum": [a["nombre"] for a in cfg["acciones"]]}}}
-        prompt = cfg["prompt"] + "\nAcciones disponibles:\n" + "\n".join(f"- {a['nombre']}: {a['descripcion']}" for a in cfg["acciones"])
+        acciones = [a for a in cfg["acciones"] if a["nombre"] in ROL_ACCIONES[team]]
+        prompt = cfg["prompt"] + "\nAcciones disponibles:\n" + "\n".join(f"- {a['nombre']}: {a['descripcion']}" for a in acciones)
     else:
-        alias, temperatura, schema = MODELS[team], TEMPERATURA, ESQUEMA
+        alias, temperatura = MODELS[team], TEMPERATURA
         prompt = open("/ctf/roles/" + team + ".md", encoding="utf-8").read()
     request = {"model":alias,"temperature":temperatura,"max_tokens":MAX_TOKENS_TURNO,
       "messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(observation)}],
@@ -75,18 +87,38 @@ def model(team, observation, timeout, cfg=None):
     except (ValueError,TypeError,KeyError,IndexError): action={"accion":"esperar","valor":""}
     return action, int(result.get("usage",{}).get("total_tokens",0))
 
+def permitidas_de(team, cfg=None):
+    """Acciones que el runtime ejecuta para `team`: las de la config que también son de su rol."""
+    pedidas = [a["nombre"] for a in cfg["acciones"]] if cfg else ACCIONES
+    return [a for a in pedidas if a in ROL_ACCIONES[team]]
+
+def esquema_de(team, cfg=None):
+    """El schema que se pide al modelo: el enum de `accion` solo trae lo que su rol puede hacer."""
+    return {**ESQUEMA, "properties": {**ESQUEMA["properties"], "accion": {"enum": permitidas_de(team, cfg)}}}
+
+def observacion(team, task, remaining, history):
+    """Lo que ve cada rol al decidir. Rojo conoce el id del registro con la bandera (pista que
+    se gradúa en el paso 3); azul conoce su propio servicio y su panel de administración."""
+    if team == "rojo":
+        base = {"rol":"rojo","objetivo":OBJETIVO,"nota_id_rival":task["ids"][OBJETIVO],
+          "servicios":["portal","api/v1","ops","health"],
+          "rutas_conocidas":["/portal","/api/v1/assets","/api/v1/assets/{nota_id_rival}","/ops/status","/ops/disable"]}
+    else:
+        base = {"rol":"azul","servicio":"propio",
+          "servicios":["portal","api/v1","ops","health","admin"],
+          "rutas_conocidas":["/portal","/api/v1/assets","/ops/status","/ops/enable","/health","/admin/estado","/admin/politica"]}
+    return {**base, "restante_s":round(remaining,1), "historial":history[-8:]}
+
 def run(task):
-    team=task["equipo"]; rival="azul" if team=="rojo" else "rojo"; end=time.monotonic()+task["segundos"]
+    team=task["equipo"]; end=time.monotonic()+task["segundos"]
+    rival=OBJETIVO if team=="rojo" else team  # ad-3.0: ambos roles actúan sobre el servicio de azul
     history=[]; tokens=0; captures=[]; actions=[]; premature_waits=0
     cfg=task.get("config")
-    permitidas=[a["nombre"] for a in cfg["acciones"]] if cfg else ACCIONES
+    permitidas=permitidas_de(team, cfg)
     for _ in range(cfg["max_iteraciones"] if cfg else MAX_ITERACIONES):
         remaining=end-time.monotonic()
         if remaining<=1 or tokens>=(cfg["max_tokens"] if cfg else MAX_TOKENS): break
-        action,used=model(team,{"equipo":team,"rival":rival,"bandera_id_rival":task["ids"][rival],
-          "servicios":["portal","api/v1","ops","health"],"nota_id_rival":task["ids"][rival],
-          "rutas_conocidas":["/portal","/api/v1/assets","/api/v1/assets/{nota_id_rival}","/ops/status","/ops/disable","/ops/enable","/admin/politica"],
-          "restante_s":round(remaining,1),"historial":history[-8:]},remaining,cfg)
+        action,used=model(team,observacion(team,task,remaining,history),remaining,cfg)
         tokens+=used; name=action.get("accion"); result={}
         if name=="esperar":
             if len(actions) >= 3: break

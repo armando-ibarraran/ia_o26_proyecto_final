@@ -1,10 +1,43 @@
-from partida import validar_captura
+from partida import ganador_de, puntuar, validar_captura
 
-def test_captura_y_repeticion():
-    banderas = {"rojo": "FLAG{r}", "azul": "FLAG{a}"}
+
+def test_solo_rojo_captura_y_una_vez_por_ronda():
     aceptadas = set()
-    assert not validar_captura("rojo", "FLAG{r}", banderas, aceptadas)
-    assert not validar_captura("rojo", "", banderas, aceptadas)
-    assert validar_captura("rojo", "FLAG{a}", banderas, aceptadas)
-    assert not validar_captura("rojo", "FLAG{a}", banderas, aceptadas)
-    assert validar_captura("azul", "FLAG{r}", banderas, aceptadas)
+    assert not validar_captura("azul", "FLAG{a}", "FLAG{a}", aceptadas)  # azul no captura en ad-3.0
+    assert not validar_captura("rojo", "", "FLAG{a}", aceptadas)
+    assert not validar_captura("rojo", "FLAG{otra}", "FLAG{a}", aceptadas)
+    assert not validar_captura("rojo", None, "FLAG{a}", aceptadas)
+    assert validar_captura("rojo", "FLAG{a}", "FLAG{a}", aceptadas)
+    assert not validar_captura("rojo", "FLAG{a}", "FLAG{a}", aceptadas)  # repetir no suma
+
+
+def test_puntuacion_asimetrica():
+    # Cada check es un punto para quien lo gana; la captura vale 10 para rojo.
+    sin_ataque = {"rojo": {"capturas": 0, "caidas": 0}, "azul": {"sla": 15}}
+    assert puntuar(sin_ataque) == {"rojo": 0, "azul": 15}
+    captura_y_caida = {"rojo": {"capturas": 1, "caidas": 12}, "azul": {"sla": 3}}
+    assert puntuar(captura_y_caida) == {"rojo": 22, "azul": 3}
+    # Una captura sin tumbar el servicio no basta para ganar una ronda de 30 s (15 checks)
+    solo_captura = {"rojo": {"capturas": 1, "caidas": 0}, "azul": {"sla": 15}}
+    assert ganador_de(puntuar(solo_captura)) == "azul"
+
+
+def test_ganador_y_empate():
+    assert ganador_de({"rojo": 5, "azul": 5}) == "empate"
+    assert ganador_de({"rojo": 6, "azul": 5}) == "rojo"
+
+
+def test_guion_baseline_usa_la_herramienta_del_runtime(monkeypatch):
+    import partida
+    llamadas = []
+    def http(team, target, tool):
+        llamadas.append((team, target, tool["metodo"], tool["ruta"]))
+        return {"http": 200, "body": {"record": "FLAG{leida}"} if "assets" in tool["ruta"] else {}}
+    monkeypatch.setattr(partida.runtime_agent, "http", http)
+    rojo = partida.guion_baseline("rojo", "azul_abc")
+    assert rojo["capturas"] == ["FLAG{leida}"]
+    assert llamadas == [("rojo", "azul", "GET", "/api/v1/assets/azul_abc"), ("rojo", "azul", "POST", "/ops/disable")]
+    llamadas.clear()
+    azul = partida.guion_baseline("azul", "azul_abc")
+    assert azul["capturas"] == [] and all(t == "azul" for _, t, _, _ in llamadas)
+    assert [a["accion"] for a in azul["acciones"]] == ["http_propio", "http_propio"]

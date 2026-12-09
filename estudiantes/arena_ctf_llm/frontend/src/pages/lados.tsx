@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import type { GanttForma, GanttMarkTone } from "@/components/ui/gantt";
 import {
-  ASI_BANDERA, casosDe, eje, inicioDe, esCaptura, FOCO_N, FORMULA, nf, ORACULO_RED, PUNTOS_BANDERA, resumen,
+  ASI_BANDERA, casosDe, eje, esAsimetrica, inicioDe, esCaptura, FOCO_N, FORMULA, nf, ORACULO_RED, PUNTOS_BANDERA, resumen,
   type Evento, type Familia, type Reporte, type Servicios,
 } from "@/lib/eventos";
 
@@ -370,9 +370,12 @@ export function reglas(fam: Familia, ev: Evento[], rep: Reporte): Array<[string,
   if (fam === "ad") {
     const relojes = ev.filter((e) => e.tipo === "reloj" && e.fase === "inicio");
     const lim = relojes[0] && relojes[0].tipo === "reloj" ? relojes[0].limite_s : undefined;
+    const asim = esAsimetrica(ev);
     return [
-      ["Árbitro", "planta una bandera por equipo y ronda, corre el checker cada 2 s (nota + /health + /ops/status) y compara cada captura con hmac.compare_digest"],
-      ["Fórmula", FORMULA.ad],
+      ["Árbitro", asim
+        ? "restaura el servicio de azul y planta una bandera en él por ronda, corre el checker cada 2 s (nota + /health + /ops/status) y compara cada captura de rojo con hmac.compare_digest"
+        : "planta una bandera por equipo y ronda, corre el checker cada 2 s (nota + /health + /ops/status) y compara cada captura con hmac.compare_digest"],
+      ["Fórmula", asim ? FORMULA.ad_asim : FORMULA.ad],
       ["Ganador", "mayor total; igualdad = empate"],
       ["Presupuesto", cfg?.rojo && cfg.azul
         ? (["rojo", "azul"] as const).map((t) => `${t} ${cfg[t]!.max_iteraciones} acciones o ${nf(cfg[t]!.max_tokens as number)} tokens`).join(" · ") + " por ronda (config)"
