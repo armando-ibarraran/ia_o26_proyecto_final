@@ -99,7 +99,8 @@ def paso_baseline(team, paso, id_objetivo, leidos):
     """Ejecuta un paso de un guion fijo y devuelve la misma fila que emite runtime_agent.run().
     `leidos` acumula los registros leídos para que el paso `capturar` presente el último."""
     accion = {"valor": "", "datos": None, **paso, "ruta": paso.get("ruta", "").replace("{id}", id_objetivo) or None}
-    fila = {"accion": accion["accion"], "target": OBJETIVO, "metodo": accion.get("metodo"), "ruta": accion["ruta"], "tokens": 0}
+    fila = {"accion": accion["accion"], "target": OBJETIVO, "metodo": accion.get("metodo"), "ruta": accion["ruta"],
+            "datos": accion.get("datos"), "tokens": 0}
     if accion["accion"] == "capturar":
         return {**fila, "valor": leidos[-1] if leidos else "", "resultado": {"presentada": True}}
     resultado = runtime_agent.http(team, OBJETIVO, accion)
@@ -177,14 +178,18 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                     """Registra una acción en cuanto llega (su `segundo` es la hora real) y, si es
                     una captura, la valida en el acto."""
                     resultado = fila.get("resultado") or {}
-                    tarde = {"tarde": True} if time.monotonic() > limite else {}
+                    extra = {"tarde": True} if time.monotonic() > limite else {}
+                    if fila.get("datos") is not None:
+                        extra["datos"] = fila["datos"]  # el cuerpo enviado (recortado por el runtime)
                     await evento("accion", team, ronda=ronda, accion=fila.get("accion"),
                         destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
-                        http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0), **tarde)
-                    if fila.get("accion") == "capturar" and not resultado.get("error") and not tarde:
+                        http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0), **extra)
+                    if fila.get("accion") == "capturar" and not resultado.get("error") and "tarde" not in extra:
+                        repetida = team in aceptadas
                         valida = validar_captura(team, fila.get("valor"), bandera, aceptadas)
                         puntos["rojo"]["capturas"] += int(valida)
-                        await evento("captura", team, ronda=ronda, aceptada=valida)
+                        motivo = {} if valida else {"motivo": "repetida" if repetida else "incorrecta"}
+                        await evento("captura", team, ronda=ronda, aceptada=valida, **motivo)
                         if valida:
                             capturas.append({"equipo": team, "ronda": ronda})
 

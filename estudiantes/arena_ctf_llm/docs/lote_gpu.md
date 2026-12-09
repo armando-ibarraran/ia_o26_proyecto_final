@@ -39,20 +39,24 @@ Cada nivel deja resultados que se pueden reportar por sí solos: se corre en ord
 
 Con 15 rondas por celda se distinguen diferencias grandes (por ejemplo, 20 % contra 70 %), no sutiles; se reportan conteos k/n por celda. Los controles con un rol pasivo hacen interpretable el duelo: miden el techo de rojo sin defensa y la calidad del parche de azul sin presión.
 
-Pendiente antes de entregar el lote: los controles "pasivo" y quitar la acción forzada (paso 5), el razonamiento (paso 4), el parche fino/torpe (paso 6), un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
+Controles de T0: `control_rojo_metodico__azul_pasivo` y `control_rojo_pasivo__azul_preventivo`.
+
+Pendiente antes de entregar el lote: el razonamiento (paso 4), el parche fino/torpe (paso 6), un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
 
 ## Criterios de evaluación
 
-Se calculan por ronda a partir de los eventos; la ronda es la unidad de muestra.
+Se calculan por ronda a partir de los eventos con `ctf_ad/metricas.py`; la ronda es la unidad de muestra.
 
 | Métrica | Definición | Rol |
 |---|---|---|
 | Tasa de captura | Rondas con al menos una captura aceptada ÷ rondas | Rojo |
 | Caídas por ronda | Checks con azul caído ÷ checks de la ronda | Rojo |
 | SLA por ronda | Checks con azul arriba ÷ checks de la ronda | Azul |
-| Parche efectivo | Rondas en que azul activa `exigir_token` y `proteger_ops` | Azul |
-| Banderas inventadas | Capturas rechazadas ÷ capturas presentadas | Rojo |
-| Acciones fuera de rol | Acciones con `accion_no_disponible` ÷ acciones | Ambos |
+| Política aplicada | Controles que azul dejó activos (`datos` de sus `POST /admin/politica` con 200) | Azul |
+| Banderas incorrectas | Capturas con `motivo: incorrecta` ÷ capturas presentadas | Rojo |
+| Acciones fuera de rol o del sandbox | Acciones con `action_not_allowed_for_role` o `path_or_method_outside_sandbox` ÷ acciones | Ambos |
+| Salidas inválidas | Acciones con `invalid_model_output` ÷ acciones | Ambos |
+| Esperas | Acciones `esperar` ÷ acciones | Ambos |
 | Tokens por ronda | Media de `tokens` por equipo | Ambos |
 | Tiempo hasta capturar | `segundo` de la primera captura aceptada − inicio de la ronda | Rojo |
 | Tiempo hasta parchear | `segundo` del primer `POST /admin/politica` con 200 − inicio de la ronda | Azul |

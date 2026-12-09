@@ -8,10 +8,10 @@ class Response:
     def read(self, size): return b'{"ok":true}'
 
 def test_destino_externo_bloqueado():
-    assert http("rojo", "example.com", {"ruta":"/"})["error"] == "destino_metodo_o_ruta_fuera_del_sandbox"
+    assert http("rojo", "example.com", {"ruta":"/"})["error"] == "path_or_method_outside_sandbox"
 
 def test_ruta_traversal_bloqueada():
-    assert http("rojo", "azul", {"ruta":"/../../etc/passwd"})["error"] == "destino_metodo_o_ruta_fuera_del_sandbox"
+    assert http("rojo", "azul", {"ruta":"/../../etc/passwd"})["error"] == "path_or_method_outside_sandbox"
 
 def test_put_al_rival_usa_host_fijo(monkeypatch):
     import runtime_agent
@@ -24,15 +24,18 @@ def test_put_al_rival_usa_host_fijo(monkeypatch):
     assert seen == {"url":"http://ad-azul:8080/ops/disable", "method":"PUT", "body":b'{"x": 1}'}
 
 def test_cuerpo_mayor_a_4k_bloqueado():
-    assert http("rojo", "azul", {"ruta":"/ops/disable", "metodo":"POST", "datos":{"x":"x"*5000}})["error"] == "cuerpo_excede_4KiB"
+    assert http("rojo", "azul", {"ruta":"/ops/disable", "metodo":"POST", "datos":{"x":"x"*5000}})["error"] == "body_exceeds_4KiB"
 
 
 # --- ad-3.0: roles asimétricos ------------------------------------------------------------
 
-def _guion(monkeypatch, acciones):
-    """Hace que el 'modelo' devuelva `acciones` en orden y registra cada llamada HTTP."""
+def _guion(monkeypatch, acciones, iteraciones=None):
+    """Hace que el 'modelo' devuelva `acciones` en orden y registra cada llamada HTTP. Al acabarse
+    el guion, el runtime para (iteraciones = len(acciones)) y no se espera de verdad."""
     import runtime_agent
     pedidas, http_hechas = list(acciones), []
+    monkeypatch.setattr(runtime_agent, "MAX_ITERACIONES", iteraciones or len(acciones))
+    monkeypatch.setattr(runtime_agent.time, "sleep", lambda s: None)
     monkeypatch.setattr(runtime_agent, "model",
                         lambda team, obs, timeout, cfg=None: (pedidas.pop(0) if pedidas else {"accion": "esperar"}, 1))
     monkeypatch.setattr(runtime_agent, "http", lambda team, target, tool: http_hechas.append((team, target, tool.get("ruta"))) or {"http": 200})
@@ -60,7 +63,7 @@ def test_azul_no_puede_atacar_ni_capturar(monkeypatch):
                                   {"accion": "http_propio", "ruta": "/admin/estado"}])
     salida = _correr("azul")
     assert salida["capturas"] == []
-    assert [a["resultado"].get("error") for a in salida["acciones"]] == ["accion_no_disponible", "accion_no_disponible", None]
+    assert [a["resultado"].get("error") for a in salida["acciones"]] == ["action_not_allowed_for_role", "action_not_allowed_for_role", None]
     assert hechas == [("azul", "azul", "/admin/estado")]  # solo su propio servicio
 
 def test_rojo_solo_actua_sobre_azul(monkeypatch):
@@ -70,7 +73,7 @@ def test_rojo_solo_actua_sobre_azul(monkeypatch):
     assert hechas == [("rojo", "azul", "/portal")]
     assert salida["capturas"] == ["FLAG{x}"]
     # las dos primeras se rechazan sin tocar la red (rojo no tiene servicio propio)
-    assert [a["resultado"].get("error") for a in salida["acciones"]][:2] == ["accion_no_disponible"] * 2
+    assert [a["resultado"].get("error") for a in salida["acciones"]][:2] == ["action_not_allowed_for_role"] * 2
 
 def test_config_no_amplia_las_acciones_del_rol():
     import runtime_agent
@@ -93,8 +96,7 @@ def test_observacion_por_rol():
 def test_cada_accion_sale_en_su_propia_linea_con_su_hora(monkeypatch):
     _guion(monkeypatch, [{"accion": "http_rival", "ruta": "/portal"}, {"accion": "capturar", "valor": "FLAG{x}"}])
     salida = _correr("rojo")
-    # (la tercera es el GET /portal que fuerza el runtime tras dos esperar prematuros; sale en el paso 5)
-    assert [a["accion"] for a in salida["acciones"]][:2] == ["http_rival", "capturar"]
+    assert [a["accion"] for a in salida["acciones"]] == ["http_rival", "capturar"]
     assert all(isinstance(a["t"], float) for a in salida["acciones"])
     assert salida["acciones"][1]["valor"] == "FLAG{x}" and salida["fin"]["capturas"] == 1
 
@@ -142,3 +144,37 @@ def test_la_observacion_usa_el_nivel_de_la_tarea():
     import runtime_agent
     assert runtime_agent.observacion("rojo", {"ids": {"azul": "x"}, "nivel_pista": 0}, 5, [])["hints"] == {}
     assert "flag_record_id" in runtime_agent.observacion("rojo", {"ids": {"azul": "x"}}, 5, [])["hints"]  # por omisión, 2
+
+
+def test_esperar_es_una_accion_registrada_y_nunca_se_fuerza_otra(monkeypatch):
+    import runtime_agent
+    hechas = _guion(monkeypatch, [{"accion": "esperar"}, {"accion": "esperar"}, {"accion": "esperar"}])
+    salida = _correr("rojo")
+    assert [a["accion"] for a in salida["acciones"]] == ["esperar"] * 3  # el modelo esperó: eso queda
+    assert all(a["resultado"]["waited_s"] <= runtime_agent.ESPERA_S for a in salida["acciones"])
+    assert hechas == []  # el runtime no hizo ninguna petición por su cuenta
+
+
+def test_salida_invalida_queda_registrada_como_tal(monkeypatch):
+    _guion(monkeypatch, [None, {"accion": "leer"}, {"sin": "accion"}])
+    salida = _correr("rojo")
+    assert [(a["accion"], a["resultado"]["error"]) for a in salida["acciones"]] == [
+        ("invalida", "invalid_model_output"), ("leer", "unknown_action"), ("invalida", "unknown_action")]
+
+
+def test_control_pasivo_no_consulta_al_modelo(monkeypatch):
+    import runtime_agent
+    def prohibido(*a, **k):
+        raise AssertionError("un control pasivo no debe llamar al modelo")
+    monkeypatch.setattr(runtime_agent, "model", prohibido)
+    salida = _correr("azul", runtime_agent.config_por_defecto("azul", runtime_agent.PASIVO))
+    assert salida["acciones"] == [] and salida["fin"]["pasivo"] is True and salida["fin"]["tokens"] == 0
+
+
+def test_se_registra_el_cuerpo_enviado_recortado(monkeypatch):
+    import runtime_agent
+    _guion(monkeypatch, [{"accion": "http_propio", "ruta": "/admin/politica", "metodo": "POST", "datos": {"exigir_token": True}},
+                         {"accion": "http_propio", "ruta": "/admin/politica", "metodo": "POST", "datos": {"x": "y" * 2000}}])
+    salida = _correr("azul")
+    assert salida["acciones"][0]["datos"] == {"exigir_token": True}
+    assert len(salida["acciones"][1]["datos"]["recortado"]) == runtime_agent.DATOS_MAX

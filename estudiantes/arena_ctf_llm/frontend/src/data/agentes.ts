@@ -38,7 +38,7 @@ export const AGENTES: GrupoAgentes[] = [
         resumen: {
           que: "Ataca el portal de azul para robarle la bandera y tumbar su servicio. No tiene servicio propio.",
           porque: "Gana 10 puntos por captura y 1 por cada check con el portal de azul caído.",
-          como: "En cada turno su modelo elige un paso: una petición al portal de azul, entregar una bandera o terminar; hasta 20 pasos por ronda. Su prompt es la ficha del rol más una estrategia (metódica o directa).",
+          como: "En cada turno su modelo elige un paso: una petición al portal de azul, entregar una bandera o esperar 3 s; hasta 20 pasos por ronda, y todo lo que elige queda registrado. Su prompt es la ficha del rol más una estrategia (metódica o directa).",
         },
         datos: [
           AD_MODELO("rojo"),

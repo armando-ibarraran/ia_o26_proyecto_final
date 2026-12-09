@@ -32,10 +32,14 @@ def preset_ad(rojo=None, azul=None):
 
 
 def presets_ad():
-    """`por_defecto` y una combinación por cada par de estrategias (rojo_<x>__azul_<y>)."""
+    """`por_defecto`, una combinación por cada par de estrategias (rojo_<x>__azul_<y>) y los dos
+    controles con un rol pasivo, que miden a cada rol sin rival."""
     pares = [(r, a) for r in runtime_agent.ESTRATEGIAS["rojo"] for a in runtime_agent.ESTRATEGIAS["azul"]]
+    rojo0, azul0, pasivo = runtime_agent.ESTRATEGIAS["rojo"][0], runtime_agent.ESTRATEGIAS["azul"][0], runtime_agent.PASIVO
     return [{"nombre": "por_defecto", "config": preset_ad()}] + [
-        {"nombre": f"rojo_{r}__azul_{a}", "config": preset_ad(r, a)} for r, a in pares]
+        {"nombre": f"rojo_{r}__azul_{a}", "config": preset_ad(r, a)} for r, a in pares] + [
+        {"nombre": f"control_rojo_{rojo0}__azul_{pasivo}", "config": preset_ad(rojo0, pasivo)},
+        {"nombre": f"control_rojo_{pasivo}__azul_{azul0}", "config": preset_ad(pasivo, azul0)}]
 
 
 def presets(familia):

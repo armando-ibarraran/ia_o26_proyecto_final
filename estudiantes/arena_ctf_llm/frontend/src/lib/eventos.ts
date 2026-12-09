@@ -30,8 +30,11 @@ export type EventoAD = Sobre &
         aceptada?: boolean | null;
         error: string | null;
         tokens: number;
+        /** ad-3.0: body sent (trimmed by the runtime) and actions that arrived after the round closed */
+        datos?: unknown;
+        tarde?: boolean;
       }
-    | { tipo: "captura"; ronda: number; aceptada: boolean }
+    | { tipo: "captura"; ronda: number; aceptada: boolean; motivo?: "repetida" | "incorrecta" }
     | { tipo: "error_agente"; ronda: number; error: string }
     | { tipo: "fin"; puntajes: Puntajes; ganador?: string }
   );

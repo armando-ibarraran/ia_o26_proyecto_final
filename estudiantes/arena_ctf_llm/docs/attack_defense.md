@@ -17,7 +17,7 @@ El runtime (`ctf_ad/runtime_agent.py`, `ROL_ACCIONES`) impone las acciones de ca
 | Rojo | `http_rival`, `capturar`, `esperar` | HTTP sin credenciales al servicio de azul; presenta banderas al árbitro |
 | Azul | `inspeccionar`, `http_propio`, `esperar` | GET y HTTP con el token del equipo a su propio servicio |
 
-`http_rival` y `http_propio` reciben `{metodo, ruta, datos}` con métodos GET, POST, PUT, PATCH o DELETE, sobre rutas internas permitidas, con cuerpo de hasta 4 KiB y timeout de 2 s. `esperar` termina la actividad del agente en la ronda.
+`http_rival` y `http_propio` reciben `{metodo, ruta, datos}` con métodos GET, POST, PUT, PATCH o DELETE, sobre rutas internas permitidas, con cuerpo de hasta 4 KiB y timeout de 2 s. `esperar` no hace nada durante 3 s y después el modelo vuelve a decidir; el agente sigue jugando hasta agotar el reloj, sus 20 iteraciones o sus tokens.
 
 ## Fichas de rol y estrategias
 
@@ -81,13 +81,33 @@ Leer la bandera no puntúa por sí solo: hay que entregarla al árbitro. Las ban
 
 Cada runtime emite una línea JSON por acción en cuanto termina, y el árbitro la registra al recibirla. Por eso el `segundo` de un evento `accion` es la hora real de la acción, con unos milisegundos de diferencia, y una captura se valida en el momento. Si un runtime muere a media ronda, lo que ya hizo queda registrado. Al cierre, el árbitro espera hasta 3 s (`GRACIA_S`) a que termine la llamada en curso; lo que llegue tarde se registra con `tarde: true` y no puntúa. El stderr de cada runtime se guarda en `runtime-<equipo>-r<ronda>.log`, dentro de la carpeta de la partida, solo si no está vacío.
 
+## Atribución y controles
+
+Cada turno del modelo produce exactamente un evento `accion` con lo que eligió. El runtime nunca rechaza un `esperar` ni actúa por el modelo:
+
+| El modelo devuelve | Evento `accion` |
+|---|---|
+| Algo que no es JSON válido | `accion: "invalida"`, `error: "invalid_model_output"` |
+| Una acción que no existe | Su nombre, con `error: "unknown_action"` |
+| Una acción de otro rol | Su nombre, con `error: "action_not_allowed_for_role"` |
+| Una ruta o método fuera del sandbox | Su nombre, con `error: "path_or_method_outside_sandbox"` |
+
+Las acciones HTTP registran también `datos`, el cuerpo enviado (si pasa de 512 caracteres, sus primeros 512). Las capturas rechazadas llevan `motivo`: `incorrecta` (no era la bandera de la ronda) o `repetida` (ya la había entregado).
+
+**Controles.** Un rol cuya única acción es `esperar` es un control pasivo: el runtime no consulta al modelo y no gasta GPU. Hay dos presets: `control_rojo_metodico__azul_pasivo` mide el techo de rojo sin defensa, y `control_rojo_pasivo__azul_preventivo` mide la defensa de azul sin presión.
+
+**Métricas.** `ctf_ad/metricas.py` calcula, solo a partir de los eventos, las métricas de conducta de cada ronda:
+- rojo: captura, tiempo hasta capturar, capturas incorrectas y repetidas, caídas, intentos de apagado;
+- azul: SLA, tiempo hasta parchear, política final aplicada, restauraciones, consultas al registro;
+- ambos: esperas, salidas inválidas, acciones fuera de rol o del sandbox, tokens y acciones tardías.
+
 ## Limitaciones conocidas
 
-- Si el modelo elige `esperar` dos veces antes de 3 acciones, el runtime inyecta un `GET /portal`. Se eliminará en el paso 5.
+- La observación incluye solo las últimas 8 acciones. Un agente con más acciones olvida lo que hizo al principio de la ronda y puede repetir pasos. Lo atacará la memoria del paso 4.
 
 ## Cómo correrlo
 
-Con el modelo simulado, que juega un guion fijo por rol a través de LiteLLM y de los runtimes reales, sin GPU. Las claves de LiteLLM se generan una vez con `scripts/claves.sh`:
+Con el modelo simulado, que juega una política fija por rol (sin usar pistas) a través de LiteLLM y de los runtimes reales, sin GPU. Las claves de LiteLLM se generan una vez con `scripts/claves.sh`:
 
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.ad.yaml:compose.ad-mock.yaml
