@@ -8,11 +8,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Partida · Repetición", () => {
-  it("cuenta la partida en tres pasos (Resultado, Qué hizo cada equipo, Cómo se jugó) y cierra con Reglas y datos", async () => {
+  it("cuenta la partida: Resultado, Reglas y datos, Qué hizo cada equipo, Cómo se jugó", async () => {
     render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
     await screen.findByRole("heading", { level: 2, name: "Resultado" });
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(h2.slice(0, 4)).toEqual(["Resultado", "Qué hizo cada equipo", "Cómo se jugó", "Reglas y datos"]);
+    expect(h2.slice(0, 4)).toEqual(["Resultado", "Reglas y datos", "Qué hizo cada equipo", "Cómo se jugó"]);
     expect(h2[4]).toMatch(/^Todos los eventos \(\d+\)$/);
     // removed from the central column (the ad-1.0 note lives folded in «Reglas y datos» › Fidelidad)
     const centro = screen.getByRole("tabpanel");

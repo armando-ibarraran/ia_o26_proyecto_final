@@ -449,6 +449,8 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
               </StripItem>
               <StripItem k={<Term t="cadena">Cadena</Term>}>{sello}</StripItem>
             </MatchStrip>
+            <Paso>Reglas y datos</Paso>
+            {reglasYDatos}
             <Paso>Qué hizo cada equipo</Paso>
             <Lanes>
               {(["rojo", "azul"] as const).map((t) => (
@@ -491,8 +493,6 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
                 </details>
               </CardBody>
             </Card>
-            <Paso>Reglas y datos</Paso>
-            {reglasYDatos}
           </>,
         )}
       </Canvas>
