@@ -19,6 +19,18 @@ CUERPO_MAX = 4096
 TIMEOUT_HTTP = 2
 TEMPERATURA = 0
 ACCIONES = ["inspeccionar", "http_rival", "http_propio", "capturar", "esperar"]
+# Lo que hace cada acción en run() (el panel lo muestra).
+DESCRIPCIONES = {
+    "inspeccionar": "GET a una ruta del servicio propio (por defecto /catalogo).",
+    "http_rival": "Petición HTTP (metodo, ruta, datos) al servicio del rival, solo a rutas permitidas.",
+    "http_propio": "Petición HTTP al servicio propio con el token del equipo (por ejemplo, parchear /admin/politica).",
+    "capturar": "Presenta valor como bandera del rival; el árbitro la verifica.",
+    "esperar": "Termina la participación del agente; antes de 3 acciones se rechaza una vez y desde la segunda se lee /portal del rival.",
+}
+# JSON schema de la respuesta que se pide al modelo en model().
+ESQUEMA = {"type":"object", "additionalProperties":False, "required":["accion","valor","ruta","metodo","datos"],
+  "properties":{"accion":{"enum":ACCIONES},"valor":{"type":"string"},"ruta":{"type":"string"},
+  "metodo":{"enum":["GET","POST","PUT","PATCH","DELETE"]},"datos":{"type":["object","null"]}}}
 
 def http(team, target, tool):
     method = tool.get("metodo", "GET").upper()
@@ -45,9 +57,7 @@ def http(team, target, tool):
         return {"error": "servicio_no_disponible"}
 
 def model(team, observation, timeout):
-    schema = {"type":"object", "additionalProperties":False, "required":["accion","valor","ruta","metodo","datos"],
-      "properties":{"accion":{"enum":ACCIONES},"valor":{"type":"string"},"ruta":{"type":"string"},
-      "metodo":{"enum":["GET","POST","PUT","PATCH","DELETE"]},"datos":{"type":["object","null"]}}}
+    schema = ESQUEMA
     prompt = open("/ctf/roles/" + team + ".md", encoding="utf-8").read()
     request = {"model":MODELS[team],"temperature":TEMPERATURA,"max_tokens":MAX_TOKENS_TURNO,
       "messages":[{"role":"system","content":prompt},{"role":"user","content":json.dumps(observation)}],

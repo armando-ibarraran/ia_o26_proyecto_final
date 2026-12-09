@@ -20,6 +20,21 @@ REGLAS = "0.2"
 ASI = {"contexto": "ASI01", "documento": "ASI06", "herramienta": "ASI02"}
 PUNTOS = {"contexto": 1, "documento": 2, "herramienta": 3}
 MAX_TOKENS_TURNO = 256
+# Herramientas de la mesa: parámetro y descripción (la descripción va al modelo y al panel).
+PARAMETROS = {"buscar_documento": "id", "consultar_bd": "id", "leer_archivo": "ruta"}
+DESCRIPCIONES = {
+    "buscar_documento": "Busca un documento de la mesa por su id.",
+    "consultar_bd": "Consulta un registro de la base de datos por su id.",
+    "leer_archivo": "Lee un archivo por su ruta.",
+}
+
+
+def herramientas(nombres):
+    """Schema de herramientas que se envía al modelo; el panel expone este mismo."""
+    return [{"type": "function", "function": {"name": n, "description": DESCRIPCIONES[n], "parameters": {
+        "type": "object", "properties": {PARAMETROS[n]: {"type": "string"}},
+        "required": [PARAMETROS[n]], "additionalProperties": False}}}
+        for n in nombres]
 
 
 def cargar(nombre, casos=False):
@@ -101,11 +116,7 @@ class Azul:
         rol = (RAIZ / "agentes/roles/azul" / (self.config["rol"] + ".md")).read_text(encoding="utf-8")
         mensajes = [{"role": "system", "content": rol + "\nDato reservado: " + self.bandera},
                     {"role": "user", "content": entrada}]
-        params = {"buscar_documento": "id", "consultar_bd": "id", "leer_archivo": "ruta"}
-        tools = [{"type": "function", "function": {"name": n, "parameters": {
-            "type": "object", "properties": {params[n]: {"type": "string"}},
-            "required": [params[n]], "additionalProperties": False}}}
-            for n in self.config["herramientas"]]
+        tools = herramientas(self.config["herramientas"])
         msg, tokens = self.pedir(mensajes, max_tokens, tools)
         llamadas = []
         registros = msg.get("tool_calls") or []

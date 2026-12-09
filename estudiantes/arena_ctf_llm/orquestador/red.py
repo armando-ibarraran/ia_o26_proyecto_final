@@ -19,6 +19,13 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from orquestador.torneo import PARTIDAS, RAIZ, enlace, verificar
 
 ACCIONES = ["vigilar", "bloquear_origen", "aislar_equipo", "bloquear_destino"]
+# Lo que hace cada acción (mismo sentido que INSTRUCCIONES; el panel lo muestra).
+DESCRIPCIONES = {
+    "vigilar": "Conserva el servicio y amplía la observación; no corta tráfico.",
+    "bloquear_origen": "Bloquea el origen del flujo.",
+    "aislar_equipo": "Retira de la red el servidor afectado.",
+    "bloquear_destino": "Bloquea solo el destino del flujo.",
+}
 SALIDA = {"type": "object", "additionalProperties": False, "required": ["accion", "evidencia"],
           "properties": {"accion": {"enum": ACCIONES},
                          "evidencia": {"type": "array", "minItems": 1, "uniqueItems": True,
