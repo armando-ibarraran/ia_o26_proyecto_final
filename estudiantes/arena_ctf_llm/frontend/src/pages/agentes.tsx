@@ -48,7 +48,7 @@ export function Agentes({ ancla }: { ancla?: string }) {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Agentes" question="¿Quién juega y cómo está definido?"
+        <PageHead title="Definiciones" question="¿Cómo está definido cada modo y quién lo juega?"
           source={estatica ? "copia literal de los archivos del backend (src/data/archivos.ts)" : "GET /api/escenarios · agentes"} />
         {r.estado === "cargando" && <Cargando />}
         {r.estado === "error" && !estatica && <ErrorPanel error={r.error} />}

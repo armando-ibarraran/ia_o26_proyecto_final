@@ -21,7 +21,7 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Partidas" question="¿Qué se ha jugado y quién ganó? Un clic en el renglón abre la partida." source="GET /api/partidas" />
+        <PageHead title="Historial" question="¿Qué se ha jugado y quién ganó? Un clic en el renglón abre la partida." source="GET /api/partidas" />
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="l-f" className="text-sm text-text-2">Escenario</label>
           <Select value={filtro ?? "todos"} onValueChange={(v) => ir({ pagina: "partidas", filtro: v === "todos" ? undefined : (v as Familia) })}>
@@ -38,8 +38,8 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
         {r.estado === "ok" && r.datos.origen === "evidencia" && <AvisoRespaldo />}
         {r.estado === "ok" && r.datos.datos.length === 0 && (
           <EmptyState title="Sin partidas todavía"
-            action={<Button variant="primary" size="sm" onClick={() => ir({ pagina: "escenarios" })}>Ir a Escenarios</Button>}>
-            Elige un escenario, configúralo y lánzalo desde la página Escenarios.
+            action={<Button variant="primary" size="sm" onClick={() => ir({ pagina: "escenarios" })}>Ir a Lanzar</Button>}>
+            Elige un escenario, configúralo y lánzalo desde la página Lanzar.
           </EmptyState>
         )}
         {r.estado === "ok" && r.datos.datos.length > 0 && (

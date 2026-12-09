@@ -31,7 +31,7 @@ export function Sandbox() {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Sandbox" question="¿Está todo funcionando?" source="GET /api/estado · /api/metricas" />
+        <PageHead title="Estado" question="¿Está todo funcionando?" source="GET /api/estado · /api/metricas" />
         <div className="grid grid-cols-2 gap-3 items-start min-w-0 max-md:grid-cols-1">
           <Card>
             <CardHeader>{e.estado !== "ok" ? "Servicios" : caidos ? `Servicios: ${caidos} caído${caidos > 1 ? "s" : ""}` : "Servicios: todos arriba"}</CardHeader>

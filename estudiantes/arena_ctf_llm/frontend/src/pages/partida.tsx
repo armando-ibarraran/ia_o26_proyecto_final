@@ -144,7 +144,7 @@ function Migas({ id, rep }: { id: string; rep?: Reporte }) {
   const fam = rep && familia(rep.escenario);
   return (
     <nav aria-label="Migas" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ui min-w-0">
-      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Partidas</Button>
+      <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "partidas" })}>Historial</Button>
       <span aria-hidden className="text-text-2">›</span>
       {fam && (
         <>

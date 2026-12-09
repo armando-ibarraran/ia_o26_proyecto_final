@@ -61,7 +61,7 @@ export function Lanzar({ familia }: { familia: Familia }) {
     <Marco>
       <Canvas>
         <nav aria-label="Migas" className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ui min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "escenarios" })}>Escenarios</Button>
+          <Button variant="ghost" size="sm" onClick={() => ir({ pagina: "escenarios" })}>Lanzar</Button>
           <span aria-hidden className="text-text-2">›</span>
           <span aria-current="page">Configurar y lanzar</span>
         </nav>

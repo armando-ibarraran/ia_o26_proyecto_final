@@ -27,7 +27,7 @@ export function Escenarios() {
   return (
     <Marco>
       <Canvas>
-        <PageHead title="Escenarios" question="¿Qué se puede jugar y cómo?" source="GET /api/escenarios" />
+        <PageHead title="Lanzar" question="¿Qué modo quieres jugar y cómo se gana?" source="GET /api/escenarios" />
         {r.estado === "cargando" && <Cargando />}
         {r.estado === "error" && <ErrorPanel error={r.error} />}
         <div className="grid grid-cols-2 gap-3 min-w-0 max-md:grid-cols-1">

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FileText, LayoutGrid, Network, SquareTerminal } from "lucide-react";
+import { Activity, BookOpen, LayoutGrid, Play } from "lucide-react";
 import { IdeShell } from "@/components/arena/ide-shell";
 import { Rail, RailButton } from "@/components/ui/rail";
 import { ThemeSelect } from "@/components/ui/theme-select";
@@ -7,10 +7,10 @@ import { Topbar } from "@/components/ui/topbar";
 import { ir, useRuta, type Pagina } from "./comun";
 
 const RIEL: Array<[Exclude<Pagina, "partida" | "lanzar">, string, React.ReactNode]> = [
-  ["partidas", "Partidas", <LayoutGrid aria-hidden />],
-  ["escenarios", "Escenarios", <FileText aria-hidden />],
-  ["agentes", "Agentes", <Network aria-hidden />],
-  ["sandbox", "Sandbox", <SquareTerminal aria-hidden />],
+  ["partidas", "Historial", <LayoutGrid aria-hidden />],
+  ["escenarios", "Lanzar", <Play aria-hidden />],
+  ["agentes", "Definiciones", <BookOpen aria-hidden />],
+  ["sandbox", "Estado", <Activity aria-hidden />],
 ];
 
 /** Frame of every page: topbar (title, page actions, theme), rail and the IDE screen. */

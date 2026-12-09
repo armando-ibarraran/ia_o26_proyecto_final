@@ -37,7 +37,7 @@ Regla de tono: `*-soft` es fondo y `*-ink` es texto encima de ese fondo; el colo
 Todo por nombre de token (definidos en el `@theme` de `tokens.css`):
 
 - **Familias:** `font-sans` (Inter, con fuentes del sistema de respaldo) y `font-mono` (ids, hashes, comandos, rutas y la consola).
-- **Tamaños:** `text-3xs` (escala del Gantt), `text-2xs` (tags, metadatos), `text-xs` (pills, badges), `text-sm` (texto secundario, consola), `text-ui` (controles, tablas; el tamaño de trabajo), `text-base` (cuerpo, 13 px), `text-lede`, `text-h3` (título de página y tipo de partida en Agentes), `text-h1`, `text-h2`.
+- **Tamaños:** `text-3xs` (escala del Gantt), `text-2xs` (tags, metadatos), `text-xs` (pills, badges), `text-sm` (texto secundario, consola), `text-ui` (controles, tablas; el tamaño de trabajo), `text-base` (cuerpo, 13 px), `text-lede`, `text-h3` (título de página y tipo de partida en Definiciones), `text-h1`, `text-h2`.
 - **Tracking:** `tracking-tight` en títulos, `tracking-caps` en títulos en mayúsculas (llaves de la franja, columnas). `leading-console` en la consola.
 - **Espaciado:** la base de Tailwind (`--spacing` = 4 px). Medidas fijas con nombre: `rail` (124), `inspector` (280), `pane` (alto mínimo de la pantalla), `gantt`, `gantt-label`, `kv-label`, `page`, `wrap-cell`, `progress`, `round` (por ejemplo `w-inspector`, `max-w-page`, `min-h-pane`).
 - **Radios:** `rounded-3xs`, `rounded-2xs` (cuadro de equipo), `rounded-xs` (tags, badges, segmento, ASI), `rounded-ctl` (controles), `rounded-lg` (tarjetas, tablas), `rounded-xl` (marco), `rounded-full` (pills, puntos).
@@ -47,25 +47,25 @@ Todo por nombre de token (definidos en el `@theme` de `tokens.css`):
 
 ## Pantallas
 
-Navegación por hash, sin router: el riel lleva **Partidas · Escenarios · Agentes · Sandbox**.
+Navegación por hash, sin router: el riel lleva **Historial · Lanzar · Definiciones · Estado**, nombrados por lo que hace cada página; las rutas (`#/partidas`, `#/escenarios`, `#/agentes`, `#/sandbox`) no cambian para no romper enlaces.
 
 | Ruta | Pantalla | Pregunta | Fuente |
 | --- | --- | --- | --- |
-| `#/partidas[?e=<escenario>]` | Partidas | ¿Qué se ha jugado y quién ganó? | `GET /api/partidas` |
+| `#/partidas[?e=<escenario>]` | Historial | ¿Qué se ha jugado y quién ganó? | `GET /api/partidas` |
 | `#/partidas/<id>` | Partida · Repetición (o en vivo) | ¿Qué pasó y cuándo? | `GET /api/partidas/{id}` y `/eventos`; en curso, `/eventos/stream` |
 | `#/partidas/<id>/resultado` | Partida · Resultado final | ¿Cómo quedó y por qué? | el reporte de la partida |
-| `#/escenarios` | Escenarios | ¿Qué se puede jugar y cómo se gana? | `GET /api/escenarios` y `src/data/escenarios.ts` |
+| `#/escenarios` | Lanzar | ¿Qué modo quieres jugar y cómo se gana? | `GET /api/escenarios` y `src/data/escenarios.ts` |
 | `#/lanzar/<familia>` | Configurar y lanzar (`ad`, `mesa`, `focos`, `lab`) | ¿Con qué prompts, herramientas, límites y escenario juega la próxima partida? | `GET /api/lanzador/catalogo` y `POST /api/partidas` (lanzador) |
-| `#/agentes[/<ancla>]` | Agentes | ¿Quién juega y con qué instrucciones? | `GET /api/escenarios` (`agentes`); sin red, `src/data/agentes.ts` |
-| `#/sandbox` | Sandbox | ¿Está arriba el entorno? | `GET /api/estado` y `/api/metricas` |
+| `#/agentes[/<ancla>]` | Definiciones | ¿Cómo está definido cada modo y quién lo juega? | `GET /api/escenarios` (`agentes`); sin red, `src/data/agentes.ts` |
+| `#/sandbox` | Estado | ¿Está todo funcionando? | `GET /api/estado` y `/api/metricas` |
 
-- **Partidas:** tabla con filtro por escenario y el botón «Nueva partida» (lleva a Escenarios); vacía, un enlace a Escenarios (los comandos de terminal solo van en el README). Un clic en cualquier parte del renglón abre la partida (`TableRow interactiva`: el clic se reenvía al botón del id, que sigue siendo el único tab stop; con texto seleccionado no se abre). Las partidas en curso van arriba (solo sin filtro: su escenario se conoce al llegar los eventos) con `LivePill`, «en curso» y sin puntos.
-- **Partida:** migas (Partidas › escenario › id), pestañas **Repetición** y **Resultado final**, y en la barra superior la descarga «Eventos JSON». La Repetición cuenta la partida en el canvas con tres bloques, cada uno un `h2` corto, sin números ni subtítulos: **Resultado** (`MatchStrip`), **Reglas y datos** (dos `<details>` plegados, Reglas y Fidelidad, que no cambian con la selección) y **Qué hizo cada equipo** (`Lanes`, una tarjeta de métricas por equipo). **Cómo se jugó** es el panel inferior tipo IDE (`Console`, fondo `surface`, sin canvas punteado): cabecera con el título y los filtros Equipo/Quién y Tipo; luego el `Player` (con Replay / En vivo), el `Gantt` y su leyenda siempre visible (una fila de forma + texto, sin título), fijos; y al final «Eventos (N de M)», la lista con su propio scroll. El inspector va a la derecha de ese panel inferior (no junto al canvas) y muestra solo el evento elegido.
+- **Historial:** tabla con filtro por escenario y el botón «Nueva partida» (lleva a Lanzar); vacía, un enlace a Lanzar (los comandos de terminal solo van en el README). Un clic en cualquier parte del renglón abre la partida (`TableRow interactiva`: el clic se reenvía al botón del id, que sigue siendo el único tab stop; con texto seleccionado no se abre). Las partidas en curso van arriba (solo sin filtro: su escenario se conoce al llegar los eventos) con `LivePill`, «en curso» y sin puntos.
+- **Partida:** migas (Historial › escenario › id), pestañas **Repetición** y **Resultado final**, y en la barra superior la descarga «Eventos JSON». La Repetición cuenta la partida en el canvas con tres bloques, cada uno un `h2` corto, sin números ni subtítulos: **Resultado** (`MatchStrip`), **Reglas y datos** (dos `<details>` plegados, Reglas y Fidelidad, que no cambian con la selección) y **Qué hizo cada equipo** (`Lanes`, una tarjeta de métricas por equipo). **Cómo se jugó** es el panel inferior tipo IDE (`Console`, fondo `surface`, sin canvas punteado): cabecera con el título y los filtros Equipo/Quién y Tipo; luego el `Player` (con Replay / En vivo), el `Gantt` y su leyenda siempre visible (una fila de forma + texto, sin título), fijos; y al final «Eventos (N de M)», la lista con su propio scroll. El inspector va a la derecha de ese panel inferior (no junto al canvas) y muestra solo el evento elegido.
   - **Menos texto visible.** Lo que explica va en `<abbr title>` (`Term` o la llave de una métrica) o en `title`: la fórmula del puntaje va solo como `title` del marcador (completa en «Reglas y datos» › Reglas). Los motivos de «En vivo» deshabilitado y de «Resultado final» en vivo van en `title` + `aria-describedby` con un elemento `hidden` (esos controles sí son enfocables). La frase de rol de cada equipo es corta (`rolCorto` de `src/data/escenarios.ts`) y la completa va en su `<abbr title>`. El origen de los datos es solo el chip (que abre Fidelidad), y la nota de las partidas ad-1.0 va en «Reglas y datos» › Fidelidad.
-- **Agentes:** una sección por familia (attack-defense, mesa, focos/laboratorio) con `AgentCard` y el prompt plegado. Cada sección abre con el tipo de partida como encabezado visible (`h2` en `text-h3`, con borde superior) y una frase de qué es (`que` en `src/data/agentes.ts`); cada tarjeta empieza con un resumen sencillo «Qué hace / Por qué / Cómo» (`resumen`). Con panel hay una tarjeta por equipo: lo que cambia entre escenarios (límites, parámetros…) va renglón por renglón, cada valor con sus escenarios debajo; una función que cambia entre escenarios, o que solo traen algunos, muestra cada versión etiquetada `# <escenarios> — <fuente>` (`unirVariantes`). Las acciones o herramientas del agente LLM son una `FunctionList`: nombre y descripción visibles; plegados, los parámetros (del JSON Schema real que recibe el modelo) y el código que la ejecuta. Sin panel, attack-defense las rearma de la copia de `ctf_ad/runtime_agent.py` (`funcionesAD`); mesa y focos dejan solo los nombres. «Ver definición →» desde una partida salta al ancla `ag-<familia>-<equipo>` y le da el foco.
-- **Escenarios:** una tarjeta por familia con su botón primario «Configurar y lanzar» (→ `#/lanzar/<familia>`) y «Ver definición →».
-- **Configurar y lanzar:** ver el patrón «Formulario de lanzamiento». En el riel queda marcada «Escenarios».
-- **Sandbox:** nombres humanos con el nombre técnico en gris (`text-text-3`).
+- **Definiciones:** una sección por familia (attack-defense, mesa, focos/laboratorio) con `AgentCard` y el prompt plegado. Cada sección abre con el tipo de partida como encabezado visible (`h2` en `text-h3`, con borde superior) y una frase de qué es (`que` en `src/data/agentes.ts`); cada tarjeta empieza con un resumen sencillo «Qué hace / Por qué / Cómo» (`resumen`). Con panel hay una tarjeta por equipo: lo que cambia entre escenarios (límites, parámetros…) va renglón por renglón, cada valor con sus escenarios debajo; una función que cambia entre escenarios, o que solo traen algunos, muestra cada versión etiquetada `# <escenarios> — <fuente>` (`unirVariantes`). Las acciones o herramientas del agente LLM son una `FunctionList`: nombre y descripción visibles; plegados, los parámetros (del JSON Schema real que recibe el modelo) y el código que la ejecuta. Sin panel, attack-defense las rearma de la copia de `ctf_ad/runtime_agent.py` (`funcionesAD`); mesa y focos dejan solo los nombres. «Ver definición →» desde una partida salta al ancla `ag-<familia>-<equipo>` y le da el foco.
+- **Lanzar:** una tarjeta por familia con su botón primario «Configurar y lanzar» (→ `#/lanzar/<familia>`) y «Ver definición →».
+- **Configurar y lanzar:** ver el patrón «Formulario de lanzamiento». En el riel queda marcada «Lanzar».
+- **Estado:** nombres humanos con el nombre técnico en gris (`text-text-3`).
 
 ## Patrones
 
@@ -81,7 +81,7 @@ Un solo estado `t` manda en todo. El eje es **segundos** cuando todos los evento
 
 `#/lanzar/<familia>` (`src/pages/lanzar.tsx`). Todo sale del catálogo del lanzador (`GET /api/lanzador/catalogo`): presets, herramientas o acciones del motor con su descripción y su JSON Schema, modelos y topes (leídos de `contratos/lanzamiento.schema.json`). La frontera del sandbox (hosts, rutas, métodos, redes) no aparece: no es configurable.
 
-- **Arriba:** migas (Escenarios › Configurar y lanzar), `PageHead`, el `Select` de preset (carga todos los campos) y, si la familia no está disponible, un aviso ámbar con el motivo del catálogo («levanta el stack con compose.ad.yaml»); «Lanzar» queda `aria-disabled` con ese aviso en `aria-describedby`.
+- **Arriba:** migas (Lanzar › Configurar y lanzar), `PageHead`, el `Select` de preset (carga todos los campos) y, si la familia no está disponible, un aviso ámbar con el motivo del catálogo («levanta el stack con compose.ad.yaml»); «Lanzar» queda `aria-disabled` con ese aviso en `aria-describedby`.
 - **Una tarjeta por equipo** (`Card` con `TeamSquare`; rojo y azul en attack-defense, solo azul en mesa y focos): modelo (`Select`), temperatura, prompt (`Textarea` mono con contador «n / tope»), herramientas o acciones (un `Checkbox` por función del catálogo, su descripción editable en un `Textarea` pequeño y el pliegue «Parámetros» con `ParamTable`; `esperar` es obligatoria en attack-defense: `aria-disabled` y la pastilla «obligatoria») y los límites numéricos con su rango como ayuda.
 - **Tarjeta «Escenario»:** casos de la mesa (id, mensaje, esperado; agregar y quitar), emisores y semilla; trazas de focos y laboratorio (foco, emisión, observaciones clave–texto) con aviso ámbar si un foco se queda sin su única acción correcta (el motor lo permite); segundos, rondas, baseline y reiniciar en attack-defense.
 - **Columnas:** dos desde 1101 px (equipos lado a lado; «Escenario» a lo ancho en attack-defense, junto al azul en las demás); una por debajo. Sin scroll horizontal a 360 px.
@@ -144,8 +144,8 @@ El frontend **lee** del panel (`panel.py`), que es de solo lectura. Para lanzar 
 
 | Endpoint | Uso |
 | --- | --- |
-| `GET /api/estado`, `GET /api/metricas` | Sandbox. |
-| `GET /api/escenarios` | Escenarios (los nombres se agrupan en las cuatro familias) y, en `agentes`, quién juega: tipo, modelo, parámetros, límites, acciones o herramientas, `funciones` (descripción, JSON Schema y código de cada una), prompt y fuente (Agentes). |
+| `GET /api/estado`, `GET /api/metricas` | Estado. |
+| `GET /api/escenarios` | Lanzar (los nombres se agrupan en las cuatro familias) y, en `agentes`, quién juega: tipo, modelo, parámetros, límites, acciones o herramientas, `funciones` (descripción, JSON Schema y código de cada una), prompt y fuente (Definiciones). |
 | `GET /api/partidas`, `GET /api/partidas/{id}` | Lista y reporte de cada partida. La lista suma `{id, estado: "en_curso"}` por cada partida que escribe eventos sin reporte (cambió hace menos de 300 s). |
 | `GET /api/partidas/{id}/eventos` | Eventos. 200 = cadena íntegra. **409** = cadena rota: no coincide con el reporte, una línea intermedia alterada o una partida incompleta (sello rojo, no se reproduce). |
 | `GET /api/lanzador/catalogo` (lanzador) | Por familia: presets, herramientas o acciones con descripción y schema, modelos, topes, `disponible` y `motivo`. |
@@ -158,7 +158,7 @@ El frontend **lee** del panel (`panel.py`), que es de solo lectura. Para lanzar 
 - **Cadena:** el cliente no recalcula el SHA-256; confía en lo que dice el panel.
 - **Semilla:** es un entero de 128 bits (puede ser negativo); se lee como texto antes de `JSON.parse` para no perder precisión.
 - **CORS:** el panel acepta cualquier `http://localhost:<puerto>`. Si la app se sirve desde otro origen (por ejemplo, la IP de Tailscale `TS_IP` o un sitio publicado), define `NETLIFY_ORIGIN` con ese origen en el entorno del panel.
-- **Agentes:** sin red (`TypeError`), la página usa la copia de `src/data/` con el chip «copia estática». El prompt de ad-1.0 (`ctf_ad/rol.md`) sigue estático.
+- **Definiciones:** sin red (`TypeError`), la página usa la copia de `src/data/` con el chip «copia estática». El prompt de ad-1.0 (`ctf_ad/rol.md`) sigue estático.
 - **Carga:** cada pantalla pide sus datos con `useApi` (`src/lib/use-api.ts`) y muestra cargando, error o vacío.
 
 ## Accesibilidad
