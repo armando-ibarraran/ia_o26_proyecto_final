@@ -17,7 +17,7 @@ from orquestador.torneo import PARTIDAS
 
 MAX_EN_CURSO = 2
 EXCLUSIVAS = ("ad", "laboratorio")  # comparten servicios reales: de una en una
-TOKENS_AD = ("AD_ROJO_TOKEN", "AD_AZUL_TOKEN", "AD_CHECKER_TOKEN")
+TOKENS_AD = ("AD_ROJO_TOKEN", "AD_AZUL_TOKEN", "AD_CHECKER_TOKEN", "AD_USER_TOKEN")
 PARTIDA_AD = "/ctf/partida.py"
 COMANDOS = {"mesa": ["-m", "orquestador.torneo", "jugar"], "focos": ["-m", "orquestador.red", "jugar"],
             "laboratorio": ["-m", "orquestador.red", "jugar"], "ad": [PARTIDA_AD]}

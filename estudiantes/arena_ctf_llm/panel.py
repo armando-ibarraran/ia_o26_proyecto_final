@@ -55,7 +55,7 @@ def estado():
             servicios[nombre] = False
     ad_mode = os.getenv("ARENA_AD_MODE") == "1"
     return {"servicios": servicios, "modelo": MODELO_AD if ad_mode else os.getenv("MODELO_NOMBRE", "arena-mock"),
-            "alias": ["red", "blue"], "version_reglas": "ad-2.0" if ad_mode else REGLAS}
+            "alias": ["red", "blue"], "version_reglas": "ad-3.0" if ad_mode else REGLAS}
 
 
 @app.get("/api/escenarios")
@@ -67,7 +67,7 @@ def escenarios():
 @app.get("/api/escenarios/{nombre}")
 def escenario(nombre: str):
     if nombre == AD:
-        dato = {"nombre": nombre, "equipos": 2, "modelo": MODELO_AD, "version_reglas": "ad-2.0"}
+        dato = {"nombre": nombre, "equipos": 2, "modelo": MODELO_AD, "version_reglas": "ad-3.0"}
     elif nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
         dato = {"nombre": nombre, **red.cargar(laboratorio=nombre.endswith("_laboratorio"))[0]}
     else:
@@ -90,10 +90,11 @@ def funcion(nombre, descripcion, parametros, *codigo):
             "fuente": " · ".join(f"{ruta(o)}:{o.__qualname__}" for o in codigo)}
 
 
-def funciones_ad():
+def funciones_ad(equipo):
+    """ad-3.0: cada rol tiene sus propias acciones y su schema (runtime_agent.ROL_ACCIONES)."""
     ra = runtime_agent
-    return [funcion(a, ra.DESCRIPCIONES[a], ra.ESQUEMA, *((ra.http, ra.run) if a in ("inspeccionar", "http_rival", "http_propio") else (ra.run,)))
-            for a in ra.ACCIONES]
+    return [funcion(a, ra.DESCRIPCIONES[a], ra.esquema_de(equipo), *((ra.http, ra.run) if a in ("inspeccionar", "http_rival", "http_propio") else (ra.run,)))
+            for a in ra.ROL_ACCIONES[equipo]]
 
 
 def agentes(nombre):
@@ -104,7 +105,7 @@ def agentes(nombre):
                  "parametros": {"temperatura": runtime_agent.TEMPERATURA, "max_tokens": runtime_agent.MAX_TOKENS_TURNO},
                  "limites": {"iteraciones": runtime_agent.MAX_ITERACIONES, "tokens": runtime_agent.MAX_TOKENS,
                              "cuerpo_bytes": runtime_agent.CUERPO_MAX, "timeout_http_s": runtime_agent.TIMEOUT_HTTP},
-                 "acciones": runtime_agent.ACCIONES, "funciones": funciones_ad(),
+                 "acciones": runtime_agent.ROL_ACCIONES[equipo], "funciones": funciones_ad(equipo),
                  "prompt": texto(f"ctf_ad/roles/{equipo}.md"),
                  "fuente": f"ctf_ad/roles/{equipo}.md"}
                 for equipo, rol in (("rojo", "atacante"), ("azul", "defensor"))]

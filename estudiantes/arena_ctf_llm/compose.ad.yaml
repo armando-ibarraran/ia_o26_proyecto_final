@@ -24,12 +24,14 @@ services:
     environment:
       TEAM_TOKEN: ${AD_ROJO_TOKEN:?Falta AD_ROJO_TOKEN}
       CHECKER_TOKEN: ${AD_CHECKER_TOKEN:?Falta AD_CHECKER_TOKEN}
+      USER_TOKEN: ${AD_USER_TOKEN:?Falta AD_USER_TOKEN}
     volumes: [ad-rojo:/equipo]
   ad-azul:
     <<: *servicio-ad
     environment:
       TEAM_TOKEN: ${AD_AZUL_TOKEN:?Falta AD_AZUL_TOKEN}
       CHECKER_TOKEN: ${AD_CHECKER_TOKEN:?Falta AD_CHECKER_TOKEN}
+      USER_TOKEN: ${AD_USER_TOKEN:?Falta AD_USER_TOKEN}
     volumes: [ad-azul:/equipo]
   litellm:
     volumes:
@@ -44,6 +46,7 @@ services:
       AD_ROJO_TOKEN: ${AD_ROJO_TOKEN}
       AD_AZUL_TOKEN: ${AD_AZUL_TOKEN}
       AD_CHECKER_TOKEN: ${AD_CHECKER_TOKEN}
+      AD_USER_TOKEN: ${AD_USER_TOKEN}
       ARENA_RED_KEY: ${ARENA_RED_KEY}
     volumes:
       - ./ctf_ad:/ctf:ro
@@ -56,6 +59,7 @@ services:
       AD_ROJO_TOKEN: ${AD_ROJO_TOKEN}
       AD_AZUL_TOKEN: ${AD_AZUL_TOKEN}
       AD_CHECKER_TOKEN: ${AD_CHECKER_TOKEN}
+      AD_USER_TOKEN: ${AD_USER_TOKEN}
       ARENA_RED_KEY: ${ARENA_RED_KEY}
     volumes:
       - ./ctf_ad:/ctf:ro

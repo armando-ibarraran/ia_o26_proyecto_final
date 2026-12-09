@@ -79,7 +79,9 @@ def test_catalogo_y_topes_salen_del_motor_y_del_schema():
     defs = lanzamiento.ESQUEMA["$defs"]
     assert defs["mesa"]["properties"]["azul"]["properties"]["herramientas"]["items"]["properties"]["nombre"]["enum"] == list(torneo.PARAMETROS)
     assert defs["red"]["properties"]["azul"]["properties"]["acciones"]["items"]["properties"]["nombre"]["enum"] == red.ACCIONES
-    assert defs["equipo_ad"]["properties"]["acciones"]["items"]["properties"]["nombre"]["enum"] == runtime_agent.ACCIONES
+    for t in ("rojo", "azul"):  # ad-3.0: el enum de cada equipo son las acciones de su rol
+        assert defs[f"equipo_ad_{t}"]["properties"]["acciones"]["items"]["properties"]["nombre"]["enum"] == runtime_agent.ROL_ACCIONES[t]
+    assert cat["ad"]["acciones_por_equipo"] == runtime_agent.ROL_ACCIONES
     assert set(defs["red"]["properties"]["trazas"]["items"]["properties"]["foco"]["enum"]) == set(red.ORACULO)
     assert cat["ad"]["topes"]["limites"] == {"max_iteraciones": {"minimum": 1, "maximum": 20}, "max_tokens": {"minimum": 1, "maximum": 10000}}
     assert cat["laboratorio"]["topes"]["escenario"]["observacion"] == {"minLength": 1, "maxLength": 1000}
@@ -240,14 +242,15 @@ def test_runtime_ad_con_config(monkeypatch):
     runtime_agent.model("rojo", {}, 1, cfg)
     nuevo = enviados.pop()
     assert {**nuevo[0], "messages": base[0]["messages"]} == base[0] and nuevo[1] == base[1]  # config por defecto = hoy
-    assert nuevo[0]["messages"][0]["content"].startswith(cfg["prompt"] + "\nAcciones disponibles:\n- inspeccionar:")
+    assert nuevo[0]["messages"][0]["content"].startswith(cfg["prompt"] + "\nAvailable actions:\n- http_rival:")
     cfg = dict(cfg, modelo="blue", temperatura=0.7, max_iteraciones=3,
                acciones=[{"nombre": "esperar", "descripcion": "Termina."}, {"nombre": "capturar", "descripcion": "Presenta."}])
     salida = io.StringIO()
     monkeypatch.setattr(sys, "stdout", salida)
     runtime_agent.run({"equipo": "rojo", "ids": {"azul": "azul_1", "rojo": "rojo_1"}, "segundos": 30, "config": cfg})
-    hecho = json.loads(salida.getvalue())
-    assert len(hecho["acciones"]) == 3 and hecho["capturas"] == ["FLAG{x}"] * 3  # max_iteraciones = 3
+    lineas = [json.loads(l) for l in salida.getvalue().splitlines()]  # una línea por acción y una final
+    assert [l["tipo"] for l in lineas] == ["accion"] * 3 + ["fin"]  # max_iteraciones = 3
+    assert [l["valor"] for l in lineas[:3]] == ["FLAG{x}"] * 3 and lineas[-1]["capturas"] == 3
     cuerpo, llave = enviados[-1]
     assert (cuerpo["model"], cuerpo["temperature"], llave) == ("blue", 0.7, "Bearer kb")
     assert cuerpo["response_format"]["json_schema"]["schema"]["properties"]["accion"] == {"enum": ["esperar", "capturar"]}

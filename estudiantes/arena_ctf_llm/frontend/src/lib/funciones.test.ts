@@ -33,9 +33,9 @@ describe("funcionesAD (copia estática de runtime_agent.py)", () => {
     expect(fs.map((f) => f.nombre)).toEqual(["inspeccionar", "http_rival", "http_propio", "capturar", "esperar"]);
     expect(fs.every((f) => f.descripcion.length > 0)).toBe(true);
     expect(filasDeSchema(fs[0].parametros).map((p) => [p.nombre, p.requerido])).toEqual([
-      ["accion", true], ["valor", true], ["ruta", true], ["metodo", true], ["datos", true],
+      ["plan", true], ["accion", true], ["valor", true], ["ruta", true], ["metodo", true], ["datos", true],
     ]);
-    expect(filasDeSchema(fs[0].parametros)[0].valores).toBe("inspeccionar | http_rival | http_propio | capturar | esperar");
+    expect(filasDeSchema(fs[0].parametros)[1].valores).toBe("inspeccionar | http_rival | http_propio | capturar | esperar");
   });
 
   it("la definición es http + run en las acciones HTTP y solo run en las demás", () => {

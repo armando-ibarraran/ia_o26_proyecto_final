@@ -146,7 +146,8 @@ def test_agentes():
                                        "cuerpo_bytes": runtime_agent.CUERPO_MAX,
                                        "timeout_http_s": runtime_agent.TIMEOUT_HTTP}
             assert azul["parametros"]["max_tokens"] == runtime_agent.MAX_TOKENS_TURNO
-            assert azul["acciones"] == runtime_agent.ACCIONES
+            assert azul["acciones"] == runtime_agent.ROL_ACCIONES["azul"] == ["inspeccionar", "http_propio", "esperar"]
+            assert lista[0]["acciones"] == runtime_agent.ROL_ACCIONES["rojo"] == ["http_rival", "capturar", "esperar"]
         elif nombre.startswith("cuatro_focos"):
             assert azul["parametros"]["max_tokens"] == red.MAX_TOKENS == 512
             assert azul["acciones"] == red.ACCIONES
@@ -179,6 +180,7 @@ def test_funciones_de_agentes(monkeypatch):
     monkeypatch.setattr(runtime_agent, "open", lambda *a, **k: io.StringIO("rol"), raising=False)
     runtime_agent.model("rojo", {}, 1)
     esquema_ad = enviado["cuerpo"]["response_format"]["json_schema"]["schema"]
+    assert esquema_ad == runtime_agent.esquema_de("rojo")  # lo que anuncia el panel es lo que se envía
     red.decidir({"foco": "monitor", "emision_s": 0, "observaciones": {"a": "x", "b": "y"}}, 1)
     esquema_red = enviado["cuerpo"]["response_format"]["json_schema"]["schema"]
     monkeypatch.setattr(torneo.Azul, "pedir", lambda self, m, l, tools=None: (enviado.update(tools=tools), ({"content": ""}, 0))[1])
@@ -194,10 +196,10 @@ def test_funciones_de_agentes(monkeypatch):
                 continue
             assert fs and all(f["definicion"].strip() and f["descripcion"] and ":" in f["fuente"] for f in fs)
             nombres = [f["nombre"] for f in fs]
-            if e["nombre"] == panel.AD:
-                assert nombres == runtime_agent.ACCIONES
-                assert all(f["parametros"] == runtime_agent.ESQUEMA == esquema_ad for f in fs)
-                assert "def http(" in fs[1]["definicion"] and "def run(" in fs[1]["definicion"]
+            if e["nombre"] == panel.AD:  # ad-3.0: acciones y schema por rol
+                assert nombres == runtime_agent.ROL_ACCIONES[agente["equipo"]]
+                assert all(f["parametros"] == runtime_agent.esquema_de(agente["equipo"]) for f in fs)
+                assert "def http(" in fs[0]["definicion"] and "def run(" in fs[0]["definicion"]
             elif e["nombre"].startswith("cuatro_focos"):
                 assert nombres == red.ACCIONES
                 # decidir() solo acota evidencia.items a las observaciones de cada traza
