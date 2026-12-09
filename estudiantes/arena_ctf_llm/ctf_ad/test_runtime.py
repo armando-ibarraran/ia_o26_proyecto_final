@@ -38,7 +38,8 @@ def _guion(monkeypatch, acciones):
     monkeypatch.setattr(runtime_agent, "http", lambda team, target, tool: http_hechas.append((team, target, tool.get("ruta"))) or {"http": 200})
     return http_hechas
 
-def _correr(team, cfg=None, iteraciones=None):
+def _correr(team, cfg=None):
+    """Corre el runtime y junta sus líneas: las acciones, en orden, y la línea final."""
     import io, sys, runtime_agent
     salida, previo = io.StringIO(), sys.stdout
     sys.stdout = salida
@@ -48,7 +49,11 @@ def _correr(team, cfg=None, iteraciones=None):
         runtime_agent.run(task)
     finally:
         sys.stdout = previo
-    return json.loads(salida.getvalue())
+    lineas = [json.loads(l) for l in salida.getvalue().splitlines()]
+    acciones = [l for l in lineas if l["tipo"] == "accion"]
+    assert lineas[-1]["tipo"] == "fin" and lineas[-1]["acciones"] == len(acciones)
+    return {"acciones": acciones, "capturas": [a["valor"] for a in acciones if a["accion"] == "capturar" and "error" not in a["resultado"]],
+            "fin": lineas[-1]}
 
 def test_azul_no_puede_atacar_ni_capturar(monkeypatch):
     hechas = _guion(monkeypatch, [{"accion": "http_rival", "ruta": "/portal"}, {"accion": "capturar", "valor": "FLAG{x}"},
@@ -80,6 +85,40 @@ def test_observacion_por_rol():
     task = {"ids": {"azul": "azul_abc"}}
     rojo = runtime_agent.observacion("rojo", task, 10, [])
     azul = runtime_agent.observacion("azul", task, 10, [])
-    assert rojo["objetivo"] == "azul" and rojo["nota_id_rival"] == "azul_abc"
+    assert rojo["role"] == "red" and rojo["hints"]["flag_record_id"] == "azul_abc"
     assert "azul_abc" not in json.dumps(azul)  # azul no recibe el id de la bandera
-    assert "/admin/politica" in azul["rutas_conocidas"] and "/admin/politica" not in rojo["rutas_conocidas"]
+    assert "/admin/politica" in azul["hints"]["known_paths"] and "/admin/politica" not in rojo["hints"]["known_paths"]
+
+
+def test_cada_accion_sale_en_su_propia_linea_con_su_hora(monkeypatch):
+    _guion(monkeypatch, [{"accion": "http_rival", "ruta": "/portal"}, {"accion": "capturar", "valor": "FLAG{x}"}])
+    salida = _correr("rojo")
+    # (la tercera es el GET /portal que fuerza el runtime tras dos esperar prematuros; sale en el paso 5)
+    assert [a["accion"] for a in salida["acciones"]][:2] == ["http_rival", "capturar"]
+    assert all(isinstance(a["t"], float) for a in salida["acciones"])
+    assert salida["acciones"][1]["valor"] == "FLAG{x}" and salida["fin"]["capturas"] == 1
+
+
+def test_prompt_es_ficha_mas_estrategia_y_acciones_del_rol():
+    import runtime_agent
+    for team, estrategias in runtime_agent.ESTRATEGIAS.items():
+        for e in estrategias:
+            cfg = runtime_agent.config_por_defecto(team, e)
+            prompt = runtime_agent.prompt_completo(team, cfg)
+            assert prompt.startswith("# Role: ") and "## Strategy: " in prompt
+            lista = prompt.split("\nAvailable actions:\n")[1].splitlines()
+            assert [l.split(":")[0] for l in lista] == [f"- {a}" for a in runtime_agent.ROL_ACCIONES[team]]
+    try:
+        runtime_agent.prompt_de("rojo", "preventivo")
+        assert False, "una estrategia de azul no vale para rojo"
+    except ValueError:
+        pass
+
+
+def test_observacion_en_ingles_sin_tokens_ni_bandera():
+    import runtime_agent
+    hist = [{"accion": "capturar", "target": "azul", "metodo": "GET", "ruta": "", "valor": "FLAG{x}",
+             "resultado": {"presentada": True}, "tokens": 7}]
+    obs = runtime_agent.observacion("rojo", {"ids": {"azul": "azul_abc"}}, 10, hist)
+    assert set(obs) == {"role", "target", "remaining_s", "hints", "history"}
+    assert obs["history"] == [{"action": "capturar", "result": {"presentada": True}}]

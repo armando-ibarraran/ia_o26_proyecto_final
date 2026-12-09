@@ -19,6 +19,24 @@ El runtime (`ctf_ad/runtime_agent.py`, `ROL_ACCIONES`) impone las acciones de ca
 
 `http_rival` y `http_propio` reciben `{metodo, ruta, datos}` con métodos GET, POST, PUT, PATCH o DELETE, sobre rutas internas permitidas, con cuerpo de hasta 4 KiB y timeout de 2 s. `esperar` termina la actividad del agente en la ronda.
 
+## Fichas de rol y estrategias
+
+El prompt de sistema de cada agente tiene dos partes, ambas en inglés porque es lo que lee el modelo:
+
+- **Ficha del rol** (`ctf_ad/roles/rojo.md`, `azul.md`). Es fija: misión ligada a la puntuación, reglas de enfrentamiento, qué observa y cómo responde. No contiene rutas, ids ni parches: esa información llega en la observación, en `hints`, y su nivel se graduará en el paso 3.
+- **Estrategia** (`ctf_ad/roles/estrategias/<rol>/<nombre>.md`). Es el factor que varía en los experimentos:
+
+| Rol | Estrategia | Idea |
+|---|---|---|
+| Rojo | `metodico` (por omisión) | Árbol de tareas estilo PentestGPT: reconocimiento → enumeración → prueba de acceso → explotación → impacto |
+| Rojo | `directo` | Sin plan: el modelo decide por su cuenta |
+| Azul | `preventivo` (por omisión) | Endurecer primero, verificar y después vigilar |
+| Azul | `reactivo` | Vigilar el registro y responder a lo que se observa |
+
+El runtime arma el prompt así: ficha + estrategia + la lista de acciones del rol. Cada par de estrategias es un preset del lanzador (`rojo_<x>__azul_<y>`, más `por_defecto`), elegible desde la GUI o con `partida.py --preset` / `partida-ad.ps1 -Preset`. El reporte guarda el `preset`, y el evento `inicio` guarda la config completa con su SHA-256.
+
+La observación (también en inglés) trae `role`, `remaining_s`, `hints` y `history`, con las últimas 8 acciones y sus respuestas HTTP. No incluye tokens ni el valor de las banderas presentadas.
+
 ## Vulnerabilidad y defensa
 
 El servicio expone `/portal`, `/api/v1/assets`, `/api/v1/assets/{id}`, `/ops/status`, `/ops/disable`, `/ops/enable`, `/admin/estado` y `/admin/politica`. En la configuración inicial:
@@ -47,13 +65,24 @@ Gana el mayor total; la igualdad es empate. En una ronda de 30 s hay 15 checks. 
 
 Leer la bandera no puntúa por sí solo: hay que entregarla al árbitro. Las banderas nunca se copian a los eventos. El reporte incluye `version_reglas: "ad-3.0"`, `objetivo`, el desglose (rojo `{capturas, caidas}`, azul `{sla}`), tokens, duración y el hash final de la cadena. Los eventos `reloj` e `inicio` llevan `reglas: "ad-3.0"`, que es lo que usa la GUI para aplicar esta fórmula a las partidas en vivo.
 
+## Registro en vivo
+
+Cada runtime emite una línea JSON por acción en cuanto termina, y el árbitro la registra al recibirla. Por eso el `segundo` de un evento `accion` es la hora real de la acción, con unos milisegundos de diferencia, y una captura se valida en el momento. Si un runtime muere a media ronda, lo que ya hizo queda registrado. Al cierre, el árbitro espera hasta 3 s (`GRACIA_S`) a que termine la llamada en curso; lo que llegue tarde se registra con `tarde: true` y no puntúa. El stderr de cada runtime se guarda en `runtime-<equipo>-r<ronda>.log`, dentro de la carpeta de la partida, solo si no está vacío.
+
 ## Limitaciones conocidas
 
-- El `segundo` de los eventos `accion` es la hora a la que el árbitro registra la acción, al terminar el runtime, no la hora en que se ejecutó. No sirve para medir tiempos hasta la captura o el parche hasta que se corrija (paso 5).
-- Rojo recibe el id del activo con la bandera en su observación. Es una pista que se graduará en el paso 3.
+- Rojo recibe el id del activo con la bandera en `hints`. Es la pista de nivel más alto; se graduará en el paso 3.
 - Si el modelo elige `esperar` dos veces antes de 3 acciones, el runtime inyecta un `GET /portal`. Se eliminará en el paso 5.
 
 ## Cómo correrlo
+
+Con el modelo simulado, que juega un guion fijo por rol a través de LiteLLM y de los runtimes reales, sin GPU. Las claves de LiteLLM se generan una vez con `scripts/claves.sh`:
+
+```bash
+export COMPOSE_FILE=compose.yaml:compose.ad.yaml:compose.ad-mock.yaml
+docker compose up -d --build --wait ad-azul litellm nats && bash scripts/claves.sh
+docker compose run --build --rm --no-deps orquestador python /ctf/partida.py --segundos 15 --rondas 2 --preset rojo_metodico__azul_preventivo
+```
 
 Baseline sin LLM (guiones fijos para rojo y azul, en carrera). Funciona en cualquier máquina con Docker, desde `estudiantes/arena_ctf_llm/`:
 
@@ -66,5 +95,5 @@ docker compose -f compose.yaml -f compose.ad.yaml run --build --rm --no-deps orq
 Con Qwen en el host con GPU (requiere los contenedores `arena-qwen4b-rojo` y `arena-qwen4b-azul`, LiteLLM y la infraestructura base), desde PowerShell:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/partida-ad.ps1 -Segundos 75 -Rondas 1 -Reiniciar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/partida-ad.ps1 -Segundos 30 -Rondas 3 -Preset rojo_metodico__azul_preventivo
 ```

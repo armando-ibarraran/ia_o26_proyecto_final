@@ -27,6 +27,9 @@ EQUIPOS = ("rojo", "azul")
 OBJETIVO = "azul"
 REGLAS = "ad-3.0"
 PUNTOS_CAPTURA = 10
+# Tras el cierre, se espera hasta GRACIA_S a que el runtime termine la llamada en curso. Lo que
+# llegue tarde se registra con `tarde: true` y no puntúa.
+GRACIA_S = 3
 
 class SinRedireccion(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -92,27 +95,23 @@ GUIONES = {
              {"accion": "http_propio", "metodo": "POST", "ruta": "/ops/enable"}],
 }
 
-def guion_baseline(team, id_objetivo):
-    """Ejecuta el guion fijo de `team` y devuelve lo mismo que imprime runtime_agent.run()."""
-    obtenido, leido = {"equipo": team, "tokens": 0, "capturas": [], "acciones": []}, ""
-    for paso in GUIONES[team]:
-        accion = {"valor": "", "datos": None, **paso, "ruta": paso.get("ruta", "").replace("{id}", id_objetivo) or None}
-        if accion["accion"] == "capturar":
-            obtenido["capturas"].append(leido)
-            resultado = {"presentada": True}
-        else:
-            resultado = runtime_agent.http(team, OBJETIVO, accion)
-            cuerpo = resultado.get("body")
-            if isinstance(cuerpo, dict) and isinstance(cuerpo.get("record"), str):
-                leido = cuerpo["record"]
-        obtenido["acciones"].append({"accion": accion["accion"], "target": OBJETIVO, "metodo": accion.get("metodo"),
-                                     "ruta": accion["ruta"], "resultado": resultado, "tokens": 0})
-    return obtenido
+def paso_baseline(team, paso, id_objetivo, leidos):
+    """Ejecuta un paso de un guion fijo y devuelve la misma fila que emite runtime_agent.run().
+    `leidos` acumula los registros leídos para que el paso `capturar` presente el último."""
+    accion = {"valor": "", "datos": None, **paso, "ruta": paso.get("ruta", "").replace("{id}", id_objetivo) or None}
+    fila = {"accion": accion["accion"], "target": OBJETIVO, "metodo": accion.get("metodo"), "ruta": accion["ruta"], "tokens": 0}
+    if accion["accion"] == "capturar":
+        return {**fila, "valor": leidos[-1] if leidos else "", "resultado": {"presentada": True}}
+    resultado = runtime_agent.http(team, OBJETIVO, accion)
+    cuerpo = resultado.get("body")
+    if isinstance(cuerpo, dict) and isinstance(cuerpo.get("record"), str):
+        leidos.append(cuerpo["record"])
+    return {**fila, "resultado": resultado}
 
 def ganador_de(totales):
     return max(totales, key=totales.get) if len(set(totales.values())) > 1 else "empate"
 
-async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, ident=None):
+async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, ident=None, preset=None):
     """Con `config` (del lanzador) cada runtime recibe la de su equipo y la partida abre con `inicio`."""
     ident = ident or uuid4().hex
     carpeta = PARTIDAS / ident
@@ -149,6 +148,7 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                 if plantado["http"] != 201 or restaurado["http"] != 200:
                     raise RuntimeError("Fallo al preparar el objetivo")
                 aceptadas = set()
+                leidos = {t: [] for t in EQUIPOS}  # lo que lee cada guion baseline (para capturar)
                 limite = time.monotonic() + segundos
                 await evento("reloj", fase="inicio", ronda=ronda, limite_s=segundos, reglas=REGLAS, objetivo=OBJETIVO)
 
@@ -171,39 +171,61 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
                             await evento("checker", OBJETIVO, ronda=ronda, disponible=ok)
                         await asyncio.sleep(min(2, max(0, limite-time.monotonic())))
 
-                async def agente(team):
-                    restante = max(1, int(limite-time.monotonic()))
-                    if baseline:
-                        obtenido = await asyncio.to_thread(guion_baseline, team, ids[OBJETIVO])
-                    else:
-                        proc = await asyncio.create_subprocess_exec("python", "/ctf/runtime_agent.py",
-                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-                        tarea = {"equipo": team, "ids": ids, "segundos": restante}
-                        if config:
-                            tarea["config"] = config[team]
-                        entrada = json.dumps(tarea).encode()
-                        try:
-                            stdout, stderr = await asyncio.wait_for(proc.communicate(entrada), timeout=restante)
-                            if proc.returncode != 0:
-                                raise RuntimeError("agent_runtime_exit_" + str(proc.returncode))
-                            obtenido = json.loads(stdout.decode().splitlines()[-1])
-                        except Exception as exc:
-                            proc.kill()
-                            await evento("error_agente", team, ronda=ronda, error=type(exc).__name__)
-                            return
-                    uso[team] += obtenido.get("tokens", 0)
-                    for fila in obtenido.get("acciones", []):
-                        nombre = fila.get("accion")
-                        resultado = fila.get("resultado", {})
-                        await evento("accion", team, ronda=ronda, accion=nombre,
-                            destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
-                            http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0))
-                    for presentada in obtenido.get("capturas", []):
-                        valida = validar_captura(team, presentada, bandera, aceptadas)
-                        puntos[team]["capturas"] += int(valida)
+                async def registrar(team, fila):
+                    """Registra una acción en cuanto llega (su `segundo` es la hora real) y, si es
+                    una captura, la valida en el acto."""
+                    resultado = fila.get("resultado") or {}
+                    tarde = {"tarde": True} if time.monotonic() > limite else {}
+                    await evento("accion", team, ronda=ronda, accion=fila.get("accion"),
+                        destino=fila.get("target"), metodo=fila.get("metodo"), ruta=fila.get("ruta"),
+                        http=resultado.get("http"), error=resultado.get("error"), tokens=fila.get("tokens", 0), **tarde)
+                    if fila.get("accion") == "capturar" and not resultado.get("error") and not tarde:
+                        valida = validar_captura(team, fila.get("valor"), bandera, aceptadas)
+                        puntos["rojo"]["capturas"] += int(valida)
                         await evento("captura", team, ronda=ronda, aceptada=valida)
                         if valida:
                             capturas.append({"equipo": team, "ronda": ronda})
+
+                async def agente(team):
+                    if baseline:
+                        for paso in GUIONES[team]:
+                            await registrar(team, await asyncio.to_thread(paso_baseline, team, paso, ids[OBJETIVO], leidos[team]))
+                        return
+                    restante = max(1, limite-time.monotonic())
+                    tarea = {"equipo": team, "ids": ids, "segundos": int(restante)}
+                    if config:
+                        tarea["config"] = config[team]
+                    with (carpeta / f"runtime-{team}-r{ronda}.log").open("wb") as log:  # stderr del runtime
+                        proc = await asyncio.create_subprocess_exec("python", "/ctf/runtime_agent.py",
+                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=log)
+                    proc.stdin.write(json.dumps(tarea).encode())
+                    await proc.stdin.drain()
+                    proc.stdin.close()
+                    tokens_filas, tokens_fin = 0, None
+                    try:
+                        while True:
+                            linea = await asyncio.wait_for(proc.stdout.readline(), timeout=max(0.1, limite+GRACIA_S-time.monotonic()))
+                            if not linea:
+                                break
+                            dato = json.loads(linea)
+                            if dato.get("tipo") == "accion":
+                                tokens_filas += dato.get("tokens", 0)
+                                await registrar(team, dato)
+                            elif dato.get("tipo") == "fin":
+                                tokens_fin = dato.get("tokens", 0)
+                        await proc.wait()
+                        if proc.returncode != 0:
+                            raise RuntimeError("agent_runtime_exit_" + str(proc.returncode))
+                    except Exception as exc:  # timeout, salida inválida o runtime caído: lo ya registrado se conserva
+                        if proc.returncode is None:
+                            proc.kill()
+                        await evento("error_agente", team, ronda=ronda, error=type(exc).__name__)
+                    finally:
+                        # el total del runtime incluye los turnos sin acción; si murió, al menos los de sus acciones
+                        uso[team] += tokens_fin if tokens_fin is not None else tokens_filas
+                        log = carpeta / f"runtime-{team}-r{ronda}.log"
+                        if log.exists() and log.stat().st_size == 0:
+                            log.unlink()
 
                 await asyncio.gather(checker(), *(agente(t) for t in EQUIPOS))
                 await asyncio.sleep(max(0, limite-time.monotonic()))
@@ -217,7 +239,7 @@ async def jugar(segundos, rondas, baseline=False, reiniciar=False, config=None, 
     reporte = {"id": ident, "escenario": "portal_operaciones_attack_defense", "ganador": ganador,
                "puntajes": totales, "desglose": puntos, "capturas": capturas, "tokens": uso,
                "duracion_s": round(time.monotonic()-inicio,3), "modelo": "baseline" if baseline else "qwen3:4b x2",
-               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": REGLAS, "objetivo": OBJETIVO,
+               "rol_rojo": "ctf_ad/roles/rojo.md", "version_reglas": REGLAS, "objetivo": OBJETIVO, "preset": preset,
                "hash_final": verificar(carpeta / "eventos.jsonl")}
     if config:
         reporte["config_sha256"] = huella(config)
@@ -234,10 +256,19 @@ if __name__ == "__main__":
     parser.add_argument("--reiniciar", action="store_true")
     parser.add_argument("--config", help="JSON del lanzador (contratos/lanzamiento.schema.json, familia ad); manda sobre los flags")
     parser.add_argument("--id", help="id de la partida (32 hex); por omisión, uno nuevo")
+    parser.add_argument("--preset", help="preset de lanzamiento.presets('ad') (estrategias de rojo y azul); "
+                        "conserva --segundos, --rondas y --baseline")
     args = parser.parse_args()
-    from orquestador.lanzamiento import leer_cli
+    from orquestador.lanzamiento import leer_cli, presets
     config, ident = leer_cli(args, lambda c: "ad")
+    if args.preset:
+        if config:
+            raise SystemExit("--preset y --config son excluyentes")
+        elegido = {p["nombre"]: p["config"] for p in presets("ad")}.get(args.preset)
+        if elegido is None:
+            raise SystemExit("Preset desconocido. Opciones: " + ", ".join(p["nombre"] for p in presets("ad")))
+        config = {**elegido, "segundos": args.segundos, "rondas": args.rondas, "baseline": args.baseline, "reiniciar": args.reiniciar}
     if config:
         args.segundos, args.rondas, args.baseline, args.reiniciar = (
             config["segundos"], config["rondas"], config["baseline"], config["reiniciar"])
-    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar, config, ident))
+    asyncio.run(jugar(args.segundos, args.rondas, args.baseline, args.reiniciar, config, ident, args.preset))

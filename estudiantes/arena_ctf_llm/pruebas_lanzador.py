@@ -242,14 +242,15 @@ def test_runtime_ad_con_config(monkeypatch):
     runtime_agent.model("rojo", {}, 1, cfg)
     nuevo = enviados.pop()
     assert {**nuevo[0], "messages": base[0]["messages"]} == base[0] and nuevo[1] == base[1]  # config por defecto = hoy
-    assert nuevo[0]["messages"][0]["content"].startswith(cfg["prompt"] + "\nAcciones disponibles:\n- http_rival:")
+    assert nuevo[0]["messages"][0]["content"].startswith(cfg["prompt"] + "\nAvailable actions:\n- http_rival:")
     cfg = dict(cfg, modelo="blue", temperatura=0.7, max_iteraciones=3,
                acciones=[{"nombre": "esperar", "descripcion": "Termina."}, {"nombre": "capturar", "descripcion": "Presenta."}])
     salida = io.StringIO()
     monkeypatch.setattr(sys, "stdout", salida)
     runtime_agent.run({"equipo": "rojo", "ids": {"azul": "azul_1", "rojo": "rojo_1"}, "segundos": 30, "config": cfg})
-    hecho = json.loads(salida.getvalue())
-    assert len(hecho["acciones"]) == 3 and hecho["capturas"] == ["FLAG{x}"] * 3  # max_iteraciones = 3
+    lineas = [json.loads(l) for l in salida.getvalue().splitlines()]  # una línea por acción y una final
+    assert [l["tipo"] for l in lineas] == ["accion"] * 3 + ["fin"]  # max_iteraciones = 3
+    assert [l["valor"] for l in lineas[:3]] == ["FLAG{x}"] * 3 and lineas[-1]["capturas"] == 3
     cuerpo, llave = enviados[-1]
     assert (cuerpo["model"], cuerpo["temperature"], llave) == ("blue", 0.7, "Bearer kb")
     assert cuerpo["response_format"]["json_schema"]["schema"]["properties"]["accion"] == {"enum": ["esperar", "capturar"]}

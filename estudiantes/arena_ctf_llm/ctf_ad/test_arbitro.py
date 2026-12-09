@@ -34,10 +34,11 @@ def test_guion_baseline_usa_la_herramienta_del_runtime(monkeypatch):
         llamadas.append((team, target, tool["metodo"], tool["ruta"]))
         return {"http": 200, "body": {"record": "FLAG{leida}"} if "assets" in tool["ruta"] else {}}
     monkeypatch.setattr(partida.runtime_agent, "http", http)
-    rojo = partida.guion_baseline("rojo", "azul_abc")
-    assert rojo["capturas"] == ["FLAG{leida}"]
+    leidos = []
+    filas = [partida.paso_baseline("rojo", p, "azul_abc", leidos) for p in partida.GUIONES["rojo"]]
+    assert [f["accion"] for f in filas] == ["http_rival", "capturar", "http_rival"]
+    assert filas[1]["valor"] == "FLAG{leida}"
     assert llamadas == [("rojo", "azul", "GET", "/api/v1/assets/azul_abc"), ("rojo", "azul", "POST", "/ops/disable")]
     llamadas.clear()
-    azul = partida.guion_baseline("azul", "azul_abc")
-    assert azul["capturas"] == [] and all(t == "azul" for _, t, _, _ in llamadas)
-    assert [a["accion"] for a in azul["acciones"]] == ["http_propio", "http_propio"]
+    filas = [partida.paso_baseline("azul", p, "azul_abc", []) for p in partida.GUIONES["azul"]]
+    assert all(t == "azul" for _, t, _, _ in llamadas) and [f["accion"] for f in filas] == ["http_propio", "http_propio"]

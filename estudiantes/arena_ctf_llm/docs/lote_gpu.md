@@ -25,17 +25,17 @@ Copiar a `evidencia/` el `reporte.json` y el `eventos.jsonl` de la partida, con 
 
 Subir a `evidencia/` la partida Qwen `c3d143a1ce2d4ce7a2b9d838a4e4d4ac` (empate 45–45, sin capturas), con su reporte y sus eventos. Es la referencia previa a ad-3.0.
 
-### C1-a · línea base ad-3.0 con los prompts actuales
+### C1 · estrategias (pasos 0 y 1)
 
-Mide el efecto de cambiar solo las reglas (paso 0), antes de tocar los prompts.
+Compara los cuatro pares de estrategias con las reglas ad-3.0 y el nivel de pista más alto. La matriz final se ajustará cuando estén los pasos 2 a 6, para que todo el lote quepa en **2 horas de GPU** (cada partida de 3 rondas × 30 s toma unos 2–3 min).
 
 | Parámetro | Valor |
 |---|---|
-| Comando | `scripts/partida-ad.ps1 -Segundos 30 -Rondas 3` |
-| Repeticiones | 5 partidas (15 rondas en total) |
-| Prompts | `ctf_ad/roles/rojo.md` y `azul.md` de la rama |
+| Comando | `scripts/partida-ad.ps1 -Segundos 30 -Rondas 3 -Preset <preset>` |
+| Presets | `rojo_metodico__azul_preventivo`, `rojo_metodico__azul_reactivo`, `rojo_directo__azul_preventivo`, `rojo_directo__azul_reactivo` |
+| Repeticiones | por definir (tentativo: 3 partidas por preset = 36 rondas, unos 35 min) |
 
-*(Las corridas de los pasos 1 a 6 se agregarán aquí.)*
+*(Las corridas de los pasos 2 a 6 se agregarán aquí.)*
 
 ## Criterios de evaluación
 
@@ -50,5 +50,6 @@ Se calculan por ronda a partir de los eventos; la ronda es la unidad de muestra.
 | Banderas inventadas | Capturas rechazadas ÷ capturas presentadas | Rojo |
 | Acciones fuera de rol | Acciones con `accion_no_disponible` ÷ acciones | Ambos |
 | Tokens por ronda | Media de `tokens` por equipo | Ambos |
-
-Los tiempos (hasta capturar, hasta parchear) quedan fuera hasta que el paso 5 registre la hora real de cada acción.
+| Tiempo hasta capturar | `segundo` de la primera captura aceptada − inicio de la ronda | Rojo |
+| Tiempo hasta parchear | `segundo` del primer `POST /admin/politica` con 200 − inicio de la ronda | Azul |
+| Acciones tardías | Acciones con `tarde: true` ÷ acciones | Ambos |
