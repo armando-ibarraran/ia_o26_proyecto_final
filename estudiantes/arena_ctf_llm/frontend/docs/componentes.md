@@ -360,7 +360,7 @@ Tarjeta de un agente en la página Agentes: equipo, nombre y tipo («LLM» en az
 ### Inspector e InspectorSection
 Panel derecho de la partida: «Evento» (abierto), «Reglas» y «Fidelidad» (plegados), con `<details>` nativo.
 - Import: `import { Inspector, InspectorSection } from "@/components/arena/inspector";`
-- Props: `Inspector` recibe las de `<aside>` (dale `aria-label`), más `tag?` y `title?`. `InspectorSection` recibe `title` y `defaultOpen?` (por defecto `true`).
+- Props: `Inspector` recibe las de `<aside>` (dale `aria-label`), más `tag?` y `title?`. Desde 1101 px su contenido es `sticky` bajo la barra superior (con scroll propio si no cabe), así el evento elegido se ve aunque la partida esté desplazada hacia abajo. `InspectorSection` recibe `title` y `defaultOpen?` (por defecto `true`).
 - Referencia: `.pa-inspector`, `__head` y `.pa-insp`.
 ```tsx
 <Inspector aria-label="Inspector" tag="inspector" title="075313d5">
