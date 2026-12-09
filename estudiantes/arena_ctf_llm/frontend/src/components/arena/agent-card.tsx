@@ -81,13 +81,14 @@ export function FunctionList({ title, items, className }: { title: React.ReactNo
   );
 }
 
-/** Agent card (.v3-ag): team, name and type (LLM in blue), facts in KeyValue, then whatever
- *  goes below (sample output, folded prompt, sources). `id` is the target of «Ver definición →». */
+/** Agent card (.v3-ag): team, name and type (LLM in blue), an optional plain summary (what, why,
+ *  how), facts in KeyValue, then whatever goes below (sample output, folded prompt, sources). `id` is the target of «Ver definición →». */
 export function AgentCard({
   team,
   name,
   type,
   items,
+  summary,
   children,
   className,
   ...props
@@ -96,6 +97,7 @@ export function AgentCard({
   name: React.ReactNode;
   type?: string | null;
   items: Array<[React.ReactNode, React.ReactNode]>;
+  summary?: { que: React.ReactNode; porque: React.ReactNode; como: React.ReactNode };
   children?: React.ReactNode;
 }) {
   return (
@@ -105,6 +107,16 @@ export function AgentCard({
         {type && <Pill tone={type === "LLM" ? "blue" : "gray"}>{type}</Pill>}
       </CardHeader>
       <CardBody>
+        {summary && (
+          <dl className="grid gap-1.5 m-0 min-w-0">
+            {([["Qué hace", summary.que], ["Por qué", summary.porque], ["Cómo", summary.como]] as const).map(([k, v]) => (
+              <div key={k} className="min-w-0">
+                <dt className="text-2xs font-semibold text-text-3 uppercase tracking-caps">{k}</dt>
+                <dd className="m-0 text-base text-text">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <KeyValue items={items} />
         {children}
       </CardBody>

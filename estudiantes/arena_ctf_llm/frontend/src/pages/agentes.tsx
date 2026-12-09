@@ -65,6 +65,17 @@ export function Agentes({ ancla }: { ancla?: string }) {
   );
 }
 
+/** Header of a group: the kind of match, stands out over the cards, with what it is and its note. */
+function Cabeza({ G }: { G: GrupoAgentes }) {
+  return (
+    <div className="grid gap-1 pt-4 border-t border-border min-w-0">
+      <h2 id={`ag-${G.k}`} tabIndex={-1} className="m-0 text-h3 font-semibold text-text scroll-mt-16">{G.n}</h2>
+      <p className="m-0 text-text-2">{G.que}</p>
+      {G.aviso && <p className="m-0 text-sm text-text-2">{G.aviso}</p>}
+    </div>
+  );
+}
+
 /** One group (attack-defense, mesa, red) from /api/escenarios: identical agents across the group's
  *  scenarios merge into one card; the ones that differ (temperature, window…) get one card each. */
 function GrupoApi({ G, esc }: { G: GrupoAgentes; esc: Escenario[] }) {
@@ -81,8 +92,7 @@ function GrupoApi({ G, esc }: { G: GrupoAgentes; esc: Escenario[] }) {
   const primera = new Set(["rojo", "azul"].map((eq) => lista.find((v) => v.a.equipo === eq)));
   return (
     <section aria-labelledby={`ag-${G.k}`} className="grid gap-3 min-w-0">
-      <h2 id={`ag-${G.k}`} tabIndex={-1} className="m-0 mt-1 text-sm font-semibold text-text-2 scroll-mt-16">{G.n}</h2>
-      {G.aviso && <p className="m-0 text-sm text-text-2">{G.aviso}</p>}
+      <Cabeza G={G} />
       <div className="grid grid-cols-2 gap-3 items-start min-w-0 max-md:grid-cols-1">
         {lista.map((v) => {
           const { a } = v;
@@ -104,7 +114,7 @@ function GrupoApi({ G, esc }: { G: GrupoAgentes; esc: Escenario[] }) {
           items.push(["Escenarios", <Mono>{v.en.join(" · ")}</Mono>]);
           return (
             <AgentCard key={v.en.join() + a.equipo} id={primera.has(v) ? `ag-${G.k}-${a.equipo}` : undefined} team={a.equipo}
-              name={nombre} type={TIPO[a.tipo]} items={items}>
+              name={nombre} type={TIPO[a.tipo]} summary={primera.has(v) ? fija?.resumen : undefined} items={items}>
               {fs && <FunctionList title={a.herramientas ? "Herramientas" : "Acciones"} items={fs} />}
               {a.prompt != null
                 ? <SourceFold summary={a.tipo === "llm" ? "Prompt de sistema" : "Definición"} path={a.fuente} text={a.prompt} />
@@ -126,13 +136,12 @@ function Estatica() {
     <>
       {AGENTES.map((G) => (
         <section key={G.k} aria-labelledby={`ag-${G.k}`} className="grid gap-3 min-w-0">
-          <h2 id={`ag-${G.k}`} tabIndex={-1} className="m-0 mt-1 text-sm font-semibold text-text-2 scroll-mt-16">{G.n}</h2>
-          {G.aviso && <p className="m-0 text-sm text-text-2">{G.aviso}</p>}
+          <Cabeza G={G} />
           <div className="grid grid-cols-2 gap-3 items-start min-w-0 max-md:grid-cols-1">
             {G.ag.map((A) => {
               const fs = G.k === "ad" && fsAD.length && A.datos.some((d) => d.k === "Acciones") ? fsAD : null;
               return (
-                <AgentCard key={A.eq} id={`ag-${G.k}-${A.eq}`} team={A.eq} name={A.n} type={A.tipo}
+                <AgentCard key={A.eq} id={`ag-${G.k}-${A.eq}`} team={A.eq} name={A.n} type={A.tipo} summary={A.resumen}
                   items={A.datos.filter((d) => !(fs && d.k === "Acciones"))
                     .map((d) => [d.k, d.tec ? <span>{d.v}<Tec>{d.tec}</Tec></span> : d.mono ? <span className="font-mono text-sm">{d.v}</span> : d.v])}>
                   {fs && <FunctionList title="Acciones" items={fs} />}
