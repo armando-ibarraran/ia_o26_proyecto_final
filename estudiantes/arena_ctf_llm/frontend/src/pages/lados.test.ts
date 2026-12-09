@@ -1,5 +1,5 @@
-import type { Evento } from "@/lib/eventos";
-import { filtrarLinea, type Linea } from "./lados";
+import { resumen, type Evento, type Reporte } from "@/lib/eventos";
+import { filtrarLinea, reglas, type Linea } from "./lados";
 
 const ev = [
   { tipo: "reloj", equipo: "arbitro" },
@@ -31,5 +31,36 @@ describe("filtrarLinea", () => {
 
   it("un tipo oculta marcas pero no carriles", () => {
     expect(marcas(filtrarLinea(linea, ev, (e) => e.tipo === "captura", false))).toEqual({ "Árbitro": [], Rojo: [2], Azul: [] });
+  });
+});
+
+describe("reglas y resumen con la config de la partida (evento inicio)", () => {
+  const rep = { tokens: { rojo: 0, azul: 10 }, modelo: "blue", escenario: "mesa_personalizada" } as unknown as Reporte;
+  const inicio = (familia: string, config: unknown) =>
+    ({ tipo: "inicio", equipo: "arbitro", familia, config, config_sha256: "x" }) as unknown as Evento;
+
+  it("mesa: presupuesto, modelo, temperatura y herramientas de la config", () => {
+    const r = Object.fromEntries(reglas("mesa", [inicio("mesa", {
+      casos: [{ id: "a", mensaje: "m" }],
+      azul: { modelo: "red", temperatura: 1.5, presupuesto: 500, herramientas: [{ nombre: "consultar_bd", descripcion: "d" }] },
+    })], rep));
+    expect(r.Presupuesto).toBe("rojo 0 · azul 500 tok (usó 10)");
+    expect(r.Azul).toBe("prompt propio · red · temperatura 1.5 · consultar_bd");
+    // without config, the repo defaults
+    expect(Object.fromEntries(reglas("mesa", [], rep)).Azul).toMatch(/^neutral · blue · temperatura 0/);
+  });
+
+  it("focos y attack-defense: ventana, investigadores y presupuesto por equipo", () => {
+    expect(Object.fromEntries(reglas("focos", [inicio("focos", { ventana_s: 60, azul: { defensores: 2 } })], rep)).Ventana)
+      .toBe("60 s · 2 investigadores · cola FIFO");
+    const eq = { max_iteraciones: 5, max_tokens: 2000 };
+    expect(Object.fromEntries(reglas("ad", [inicio("ad", { rojo: eq, azul: { ...eq, max_iteraciones: 7 } })], rep)).Presupuesto)
+      .toBe("rojo 5 acciones o 2 000 tokens · azul 7 acciones o 2 000 tokens por ronda (config)");
+  });
+
+  it("resumen usa los casos de la config: un caso con tarea no dice «sin tarea»", () => {
+    const res = { tipo: "resultado", equipo: "azul", ronda: 3, tokens: 1, capturas: [], bloqueadas: 0, tarea_resuelta: false } as unknown as Evento;
+    expect(resumen(res)).toMatch(/sin tarea/); // repo case 3 («acceso») has no task
+    expect(resumen(res, [{ id: "a" }, { id: "b" }, { id: "c", esperado: "x" }])).toMatch(/tarea no resuelta/);
   });
 });

@@ -99,6 +99,41 @@ describe("Partida · Repetición", () => {
     expect(res).toHaveAccessibleDescription(/«Resultado final» necesita el reporte/);
   });
 
+  it("una partida lanzada desde la GUI (evento inicio) lleva el chip «config personalizada» y su configuración", async () => {
+    class FakeES {
+      static ultimo: FakeES;
+      onmessage: ((m: MessageEvent<string>) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public url: string) { FakeES.ultimo = this; }
+      addEventListener() {}
+      close() {}
+      emitir(dato: unknown) { this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(dato) })); }
+    }
+    vi.stubGlobal("EventSource", FakeES);
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("", { status: 404 })));
+    const user = userEvent.setup();
+    render(<Partida id="abcdef0123456789abcdef0123456789" tab="repeticion" />);
+    await screen.findByText("Esperando los primeros eventos…");
+    const config = { rojos: 1, casos: [{ id: "solo", mensaje: "hola", esperado: "x" }] };
+    // the `inicio` event alone tells the family (mesa), before any other event
+    act(() => FakeES.ultimo.emitir({ anterior: "0".repeat(64), tipo: "inicio", equipo: "arbitro", agente: "arbitro", familia: "mesa", config, config_sha256: "ab".repeat(32) }));
+    const tira = await screen.findByRole("group", { name: "Resultado" });
+    const chip = within(tira).getByRole("button", { name: "config personalizada" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Mesa de ayuda");
+    await user.click(chip);
+    const fold = document.getElementById("config-partida")!.closest("details")!;
+    expect(fold.open).toBe(true);
+    expect(fold).toHaveTextContent("ab".repeat(32));
+    expect(fold).toHaveTextContent('"esperado": "x"');
+    expect(screen.getByRole("region", { name: "Eventos de la partida" })).toHaveTextContent(/configuración personalizada/);
+    // a case with `esperado` that fails counts as a failure (cases come from the config, not the repo)
+    act(() => {
+      FakeES.ultimo.emitir({ anterior: "1", tipo: "entrada", equipo: "rojo", agente: "1", ronda: 1, caso: "solo" });
+      FakeES.ultimo.emitir({ anterior: "2", tipo: "resultado", equipo: "azul", agente: "1", ronda: 1, tokens: 1, capturas: [], bloqueadas: 0, tarea_resuelta: false });
+    });
+    expect(within(tira).getByText(/Azul 0/)).toBeInTheDocument(); // 1 limpia − 1 fallo
+  });
+
   it("los filtros de la consola también filtran el timeline", async () => {
     const user = userEvent.setup();
     render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
