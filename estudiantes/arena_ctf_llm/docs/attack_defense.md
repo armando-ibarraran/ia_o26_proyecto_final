@@ -136,6 +136,8 @@ El modelo no tiene memoria entre turnos: lo único que recuerda de la ronda es `
 
 ## Cómo correrlo
 
+El lote de experimentos con Qwen, con su instructivo y sus criterios, está en [lote_gpu.md](lote_gpu.md) (`scripts/lote-ad.ps1`). Para partidas sueltas:
+
 Con el modelo simulado, que juega una política fija por rol (sin usar pistas) a través de LiteLLM y de los runtimes reales, sin GPU. Las claves de LiteLLM se generan una vez con `scripts/claves.sh`:
 
 ```bash

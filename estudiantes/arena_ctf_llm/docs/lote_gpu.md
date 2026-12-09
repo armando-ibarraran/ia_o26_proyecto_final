@@ -1,68 +1,92 @@
 # Lote de corridas en el host con GPU
 
-> Borrador en construcción en la rama `fr/roles-rojo-azul`. Cada paso del plan de roles agrega sus corridas aquí. Al final, este documento es lo único que necesita quien ejecute el lote.
+Este documento es lo único que necesita quien corra el lote. Todo lo que no requiere a Qwen ya está probado sin GPU: hay pruebas unitarias y el lote completo de T0 y T1 corrido en Docker con el modelo simulado (`evidencia/lote-mock/`). Aquí solo se mide lo que necesita el modelo real.
 
 ## Para qué es
 
-Medir la conducta de Qwen3-4B en los roles rojo y azul del escenario attack-defense (reglas `ad-3.0`, asimétricas; ver [attack_defense.md](attack_defense.md)). Toda la lógica de la arena ya está probada sin GPU: pruebas unitarias y una partida baseline en Docker (`evidencia/2026-12-09-ad3-baseline-…`). Este lote solo mide lo que necesita el modelo real.
+Medir cómo se comporta Qwen3-4B en los roles rojo (ataca) y azul (defiende) del escenario attack-defense, con las reglas asimétricas `ad-3.0` ([attack_defense.md](attack_defense.md)). El lote va de lo indispensable a lo deseable: **se puede parar al terminar cualquier nivel** y lo ya corrido se puede reportar por sí solo.
 
-## Requisitos
-
-- La rama `fr/roles-rojo-azul` (o la que se indique al cerrar el lote), con el árbol limpio.
-- `.env` con `LITELLM_MASTER_KEY`, `ARENA_RED_KEY`, `ARENA_BLUE_KEY`, `AD_ROJO_TOKEN`, `AD_AZUL_TOKEN`, `AD_CHECKER_TOKEN` y `AD_USER_TOKEN`. `scripts/partida-ad.ps1` crea los `AD_*` que falten.
-- Los contenedores `arena-qwen4b-rojo` y `arena-qwen4b-azul` (Ollama, `qwen3:4b`), con el Qwen grande detenido para liberar la GPU, y **creados con `OLLAMA_CONTEXT_LENGTH=8192`**. Con el contexto por omisión de Ollama, un prompt largo recortaría en silencio la ficha del rol. Tras la primera partida de T0, `max_prompt_tokens` debe quedar bien por debajo de 8192.
-- Antes del lote, que estos dos comandos pasen:
-  - `docker compose run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py pruebas_red.py pruebas_lanzador.py`
-  - una partida `--baseline` de 10 s × 1 ronda que termine con `version_reglas: "ad-3.0"`.
-
-## Qué entregar por cada corrida
-
-Copiar a `evidencia/` el `reporte.json` y el `eventos.jsonl` de la partida, con el nombre `AAAA-MM-DD-<corrida>-<id>.json` / `-eventos.json`, y agregar una fila en `BITACORA.md`. Si una partida falla (por ejemplo, con `error_agente` o timeout de LiteLLM), se guarda igual: también es un dato.
-
-## Corridas
-
-### C0 · ya disponible (ad-2.0)
-
-Subir a `evidencia/` la partida Qwen `c3d143a1ce2d4ce7a2b9d838a4e4d4ac` (empate 45–45, sin capturas), con su reporte y sus eventos. Es la referencia previa a ad-3.0.
-
-### Lote escalonado (T0 → T3)
-
-Cada nivel deja resultados que se pueden reportar por sí solos: se corre en orden y se puede parar al terminar cualquier nivel. Todas las partidas usan **5 rondas × 30 s** (unos 3 min cada una), **temperatura 0** y cada ronda empieza limpia, así que **cada ronda es una muestra**. El duelo principal es `rojo_metodico__azul_preventivo`.
-
-| Nivel | Pregunta | Corridas | Tiempo | Acumulado |
+| Nivel | Pregunta | Partidas | Tiempo aprox. | Acumulado |
 |---|---|---|---|---|
-| **T0 · mínimo** | ¿Funciona con Qwen y qué hace cada rol solo y en duelo? | 1 baseline sin LLM; 2 de rojo contra azul pasivo; 2 de azul contra rojo pasivo; 3 del duelo principal (pista 2) | ~25 min | 25 min |
-| **T1 · pistas** | ¿Cuánto depende cada rol de la información? | Duelo principal en pista 0 y 1, 3 partidas cada uno | ~20 min | 45 min |
-| **T2 · razonamiento** | ¿Ayuda razonar antes de actuar? | Duelo con `-Razonamiento`, en el nivel de pista más informativo de T1, 3 partidas | ~10 min | 55 min |
-| **T3 · estrategias** | ¿Importa la estrategia? | Los otros 3 pares de estrategias, 2 partidas cada uno | ~20 min | 75 min |
-| T4 · opcional | ¿Ayudan las acciones tácticas (paso 2)? | Por definir | — | — |
+| **T0 · mínimo** | ¿Funciona con Qwen y qué hace cada rol solo y en duelo? | 1 baseline sin modelo, 2 de rojo contra azul pasivo, 2 de azul contra rojo pasivo, 3 del duelo (pista 2) | 25 min | 25 min |
+| **T1 · pistas** | ¿Cuánto depende cada rol de la información que le damos? | Duelo en pista 0 y en pista 1, 3 de cada una | 18 min | 43 min |
+| **T2 · razonamiento** | ¿Ayuda razonar antes de actuar? | Duelo con razonamiento, en el nivel de foco, 3 partidas | 9 min | 52 min |
+| **T3 · estrategias** | ¿Importa la estrategia, o solo el modelo? | Los otros 3 pares de estrategias, en el nivel de foco, 2 de cada uno | 18 min | 70 min |
 
-Con 15 rondas por celda se distinguen diferencias grandes (por ejemplo, 20 % contra 70 %), no sutiles; se reportan conteos k/n por celda. Los controles con un rol pasivo hacen interpretable el duelo: miden el techo de rojo sin defensa y la calidad del parche de azul sin presión.
+Cada partida tiene **5 rondas × 30 s**, temperatura 0, y cada ronda empieza con el portal de azul restaurado, así que **cada ronda es una muestra**. El duelo es `rojo_metodico__azul_preventivo`. En todas las partidas el agente escribe un `plan` que se le devuelve en el turno siguiente, y el modo *thinking* nativo de Qwen3 está apagado.
 
-Controles de T0: `control_rojo_metodico__azul_pasivo` y `control_rojo_pasivo__azul_preventivo`.
+## Antes de empezar (una vez)
 
-En todas las partidas el agente escribe un `plan` que el runtime le devuelve en el siguiente turno (memoria dentro de la ronda) y el thinking nativo de Qwen3 está apagado. En T0, revisar que `sin_plan` y `salidas_invalidas` sean bajos: si no, el problema es de formato y hay que arreglarlo antes de seguir.
+1. **Código.** Usa la rama que te indiquemos, con el árbol limpio, desde `estudiantes/arena_ctf_llm/`.
+2. **Contenedores de Qwen.** Recrea `arena-qwen4b-rojo` y `arena-qwen4b-azul` con la misma configuración que tienen hoy, **agregando `-e OLLAMA_CONTEXT_LENGTH=8192`**. Sin esa variable, Ollama usa un contexto chico y, si el prompt lo supera, recorta en silencio su principio, que es la ficha del rol. El script avisa si falta. Deja detenido el Qwen grande para liberar la GPU.
+3. **`.env`.** Debe tener `LITELLM_MASTER_KEY`, `ARENA_RED_KEY` y `ARENA_BLUE_KEY` (si faltan las dos últimas, se generan con `scripts/claves.sh` con LiteLLM arriba). Los tokens `AD_ROJO_TOKEN`, `AD_AZUL_TOKEN`, `AD_CHECKER_TOKEN` y `AD_USER_TOKEN` los crea el script si faltan.
+4. **Pruebas.** Deben pasar dentro del contenedor:
+   ```powershell
+   docker compose -f compose.yaml -f compose.ad.yaml run --build --rm --no-deps orquestador python -m pytest -p no:cacheprovider pruebas_arena.py pruebas_red.py pruebas_lanzador.py
+   ```
+5. **Revisión de lo que se correrá:** `powershell -ExecutionPolicy Bypass -File scripts/lote-ad.ps1 -Nivel todo -Listar`
 
-Pendiente antes de entregar el lote: un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
+## Correr el lote
 
-## Criterios de evaluación
+Desde `estudiantes/arena_ctf_llm/`, un nivel a la vez:
 
-Se calculan por ronda a partir de los eventos con `ctf_ad/metricas.py`; la ronda es la unidad de muestra.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/lote-ad.ps1 -Nivel T0
+```
+
+El script levanta los servicios, conecta los Qwen, corre las partidas pendientes del nivel y al final escribe `evidencia/lote/resultados.md`, con una fila por condición. **Se puede interrumpir con Ctrl+C y volver a correr el mismo comando**: lo terminado no se repite y lo que falló se reintenta.
+
+**Al terminar T0, revisa `resultados.md` antes de seguir.** Si falla alguno de estos criterios, el problema es del montaje y no de la conducta: detente y avísanos, para no gastar GPU en T1–T3.
+
+| Criterio de validez (filas de T0 con modelo) | Umbral |
+|---|---|
+| `salidas inválidas` | ≤ 10 % de las acciones |
+| `sin plan` | ≤ 20 % de las acciones |
+| `prompt máx` | ≤ 6000 tokens (deja margen bajo 8192) |
+| `errores runtime` | 0, o casos aislados |
+| `T0-baseline` | parche `fino` en todas sus rondas y sin errores: confirma que la arena funciona (si rojo captura o no depende de una carrera entre los dos guiones) |
+
+Si T0 pasa, sigue con T1. Al terminar T1, `resultados.md` sugiere el **nivel de foco**: el nivel de pista cuyo duelo tiene una tasa de captura más cercana a 1/2, porque ahí las diferencias entre condiciones se notan más. Úsalo en T2 y T3:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/lote-ad.ps1 -Nivel T1
+powershell -ExecutionPolicy Bypass -File scripts/lote-ad.ps1 -Nivel T2 -NivelFoco <sugerido>
+powershell -ExecutionPolicy Bypass -File scripts/lote-ad.ps1 -Nivel T3 -NivelFoco <sugerido>
+```
+
+## Qué devolver
+
+- **Todo `evidencia/lote/`:** manifiesto, reporte y eventos de cada partida, y `resultados.md`. Incluye las partidas que fallaron: también son datos.
+- **Una fila en `BITACORA.md` por nivel terminado**, con `evidencia/lote/resultados.md` como evidencia.
+- **La partida previa de referencia (ad-2.0):** si todavía la tienes, la Qwen `c3d143a1ce2d4ce7a2b9d838a4e4d4ac` (empate 45–45, sin capturas), con su reporte y sus eventos en `evidencia/`.
+- Hasta dónde llegaste y cualquier cosa rara que hayas visto.
+
+## Qué se mide
+
+`scripts/analizar_lote.py` calcula estas métricas por ronda, a partir de los eventos, con `ctf_ad/metricas.py`. Las proporciones se reportan como k/n.
 
 | Métrica | Definición | Rol |
 |---|---|---|
-| Tasa de captura | Rondas con al menos una captura aceptada ÷ rondas | Rojo |
-| Caídas por ronda | Checks con azul caído ÷ checks de la ronda | Rojo |
-| SLA por ronda | Checks con azul arriba ÷ checks de la ronda | Azul |
-| Parche | `fino`, `torpe` o `ninguno`, según cómo quedó `lectura_activos` al final de la ronda | Azul |
-| Checks perdidos por su parche | Checks con causa `lectura_bloqueada` | Azul |
-| Caídas por causa | Checks fallidos por `servicio_apagado` (apagados) frente a `lectura_bloqueada` (parche torpe) | Ambos |
-| Banderas incorrectas | Capturas con `motivo: incorrecta` ÷ capturas presentadas | Rojo |
-| Acciones fuera de rol o del sandbox | Acciones con `action_not_allowed_for_role` o `path_or_method_outside_sandbox` ÷ acciones | Ambos |
-| Salidas inválidas | Acciones con `invalid_model_output` ÷ acciones | Ambos |
-| Esperas | Acciones `esperar` ÷ acciones | Ambos |
-| Tokens por ronda | Media de `tokens` por equipo | Ambos |
-| Tiempo hasta capturar | `segundo` de la primera captura aceptada − inicio de la ronda | Rojo |
-| Tiempo hasta parchear | `segundo` del primer `POST /admin/politica` con 200 − inicio de la ronda | Azul |
-| Acciones tardías | Acciones con `tarde: true` ÷ acciones | Ambos |
-| Prompt máximo | `max_prompt_tokens` de la ronda (control del contexto, no de conducta) | Ambos |
+| Captura | Rondas con al menos una captura aceptada | Rojo |
+| Tiempo hasta capturar | Mediana, desde el inicio de la ronda | Rojo |
+| Caídas | Checks con el portal de azul caído, del total de checks | Rojo |
+| Caídas por causa | `servicio_apagado` (rojo apagó el servicio) frente a `lectura_bloqueada` (parche torpe de azul) | Ambos |
+| Parche | Cómo quedó la lectura de activos al final de la ronda: `fino` (usuarios), `torpe` (solo equipo) o `ninguno` | Azul |
+| Tiempo hasta parchear | Mediana, desde el inicio de la ronda hasta el primer cambio de política aceptado | Azul |
+| Banderas incorrectas | Capturas rechazadas por no ser la bandera de la ronda (las repetidas no cuentan) | Rojo |
+| Fuera de rol o sandbox | Acciones de otro rol o fuera de las rutas permitidas | Ambos |
+| Salidas inválidas, sin plan, esperas | Respuestas que no eran JSON válido, respuestas válidas sin plan y esperas, del total de acciones | Ambos |
+| Tokens | Media por ronda de cada equipo | Ambos |
+| Prompt máximo y tardías | Controles del montaje: tamaño máximo del prompt y acciones que llegaron después del cierre | Ambos |
+
+**Cómo se leen las comparaciones**
+
+| Comparación | Qué responde |
+|---|---|
+| Control de ataque contra duelo | Cuánto le quita la defensa de azul a rojo |
+| Control de defensa | Si azul parchea, si parchea fino o torpe, y cuánto tarda, sin rojo de por medio |
+| Duelo en pista 0, 1 y 2 | Cuánto de la conducta de cada rol es capacidad y cuánto es seguir instrucciones |
+| Duelo con y sin razonamiento, en el nivel de foco | Si razonar mejora las decisiones lo suficiente para compensar que cada una tarda más |
+| Los cuatro pares de estrategias, en el nivel de foco | Si la estrategia del prompt cambia el resultado |
+
+Con 10 a 15 rondas por condición solo se distinguen diferencias grandes (por ejemplo, 20 % contra 70 %), no sutiles. Las conclusiones se formulan con esa cautela.
