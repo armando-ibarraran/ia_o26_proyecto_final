@@ -23,21 +23,30 @@ DEF = {"mesa": "mesa", "focos": "red", "laboratorio": "red", "ad": "ad"}  # fami
 TITULOS = {"mesa": "Mesa de ayuda", "focos": "Cuatro focos", "laboratorio": "Laboratorio", "ad": "Attack-defense"}
 
 
-def preset_ad():
-    """Lo que hoy juega attack-defense sin flags: 30 s × 2 rondas y las constantes del runtime."""
-    equipo = lambda t: {  # noqa: E731
-        "prompt": (RAIZ / "ctf_ad/roles" / f"{t}.md").read_text(encoding="utf-8"),
-        "modelo": runtime_agent.MODELS[t], "temperatura": runtime_agent.TEMPERATURA,
-        "acciones": [{"nombre": a, "descripcion": runtime_agent.DESCRIPCIONES[a]} for a in runtime_agent.ACCIONES],
-        "max_iteraciones": runtime_agent.MAX_ITERACIONES, "max_tokens": runtime_agent.MAX_TOKENS}
-    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "rojo": equipo("rojo"), "azul": equipo("azul")}
+def preset_ad(rojo=None, azul=None):
+    """Una partida attack-defense de 30 s × 2 rondas con la config de por omisión de cada equipo
+    (runtime_agent.config_por_defecto): ficha del rol + estrategia, las acciones de su rol y los
+    límites del runtime. `rojo` y `azul` eligen la estrategia (None = la de por omisión)."""
+    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "nivel_pista": runtime_agent.NIVEL_PISTA, "razonamiento": False,
+            "rojo": runtime_agent.config_por_defecto("rojo", rojo), "azul": runtime_agent.config_por_defecto("azul", azul)}
+
+
+def presets_ad():
+    """`por_defecto`, una combinación por cada par de estrategias (rojo_<x>__azul_<y>) y los dos
+    controles con un rol pasivo, que miden a cada rol sin rival."""
+    pares = [(r, a) for r in runtime_agent.ESTRATEGIAS["rojo"] for a in runtime_agent.ESTRATEGIAS["azul"]]
+    rojo0, azul0, pasivo = runtime_agent.ESTRATEGIAS["rojo"][0], runtime_agent.ESTRATEGIAS["azul"][0], runtime_agent.PASIVO
+    return [{"nombre": "por_defecto", "config": preset_ad()}] + [
+        {"nombre": f"rojo_{r}__azul_{a}", "config": preset_ad(r, a)} for r, a in pares] + [
+        {"nombre": f"control_rojo_{rojo0}__azul_{pasivo}", "config": preset_ad(rojo0, pasivo)},
+        {"nombre": f"control_rojo_{pasivo}__azul_{azul0}", "config": preset_ad(pasivo, azul0)}]
 
 
 def presets(familia):
     if familia == "mesa":
         return [{"nombre": r.stem, "config": torneo.preset(r.stem)} for r in sorted(ESCENARIOS.glob("*.yaml"))]
     if familia == "ad":
-        return [{"nombre": "por_defecto", "config": preset_ad()}]
+        return presets_ad()
     lab = familia == "laboratorio"
     return [{"nombre": "cuatro_focos_laboratorio" if lab else "cuatro_focos", "config": red.preset(laboratorio=lab)}]
 
@@ -93,6 +102,8 @@ def catalogo(disponibilidad):
                      "clave": "herramientas" if f == "mesa" else "acciones",
                      "funciones": funciones(f), "obligatorias": ["esperar"] if f == "ad" else [],
                      "modelos": list(ESQUEMA["$defs"]["modelo"]["enum"]), "topes": topes(f), "presets": presets(f)}
+        if f == "ad":
+            salida[f]["acciones_por_equipo"] = runtime_agent.ROL_ACCIONES  # ad-3.0: el resto se rechaza
         if f in ("focos", "laboratorio"):
             salida[f]["oraculo"] = red.ORACULO  # foco → única acción correcta (la GUI avisa si se quita)
     return salida

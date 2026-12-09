@@ -1,8 +1,10 @@
-import { eje, familiaDeEventos, marcadorEn, type Evento, type Reporte } from "./eventos";
+import { componentesEn, desgloseTexto, eje, esAsimetrica, familiaDeEventos, marcadorEn, type Evento, type Reporte } from "./eventos";
 import ev075 from "@/data/ad-075313d5-eventos.json";
 import rep075 from "@/data/ad-075313d5.json";
 import ev8d1 from "@/data/ad-8d19ec9c-eventos.json";
 import rep8d1 from "@/data/ad-8d19ec9c.json";
+import ev6d9 from "@/data/ad-6d998123-eventos.json";
+import rep6d9 from "@/data/ad-6d998123.json";
 
 const Z = "0".repeat(64);
 
@@ -36,6 +38,8 @@ const RED: Evento[] = [
 const AD: Array<[string, Evento[], Reporte]> = [
   ["075313d5", ev075 as Evento[], rep075 as Reporte],
   ["8d19ec9c", ev8d1 as Evento[], rep8d1 as Reporte],
+  // ad-3.0 asimétrico: partida baseline real en Docker (evidencia/2026-12-09-ad3-baseline-…)
+  ["6d998123", ev6d9 as Evento[], rep6d9 as Reporte],
 ];
 
 const sube = (ev: Evento[], esc: string) => {
@@ -88,5 +92,34 @@ describe("familiaDeEventos (en vivo, sin reporte)", () => {
     expect(familiaDeEventos(RED.slice(0, 1))).toBe("focos");
     expect(familiaDeEventos([relojLab])).toBe("lab");
     expect(familiaDeEventos([relojLab, ...RED])).toBe("lab");
+  });
+});
+
+// SINTÉTICO: ronda ad-3.0 con forma de partida.py; rojo captura y tumba a azul durante dos checks.
+const AD3: Evento[] = [
+  { anterior: Z, equipo: "arbitro", tipo: "reloj", segundo: 0, fase: "inicio", ronda: 1, limite_s: 8, reglas: "ad-3.0", objetivo: "azul" },
+  { anterior: Z, equipo: "azul", tipo: "checker", segundo: 0.1, ronda: 1, disponible: true },
+  { anterior: Z, equipo: "rojo", tipo: "captura", segundo: 1, ronda: 1, aceptada: true },
+  { anterior: Z, equipo: "azul", tipo: "checker", segundo: 2.1, ronda: 1, disponible: false },
+  { anterior: Z, equipo: "azul", tipo: "checker", segundo: 4.1, ronda: 1, disponible: false },
+  { anterior: Z, equipo: "azul", tipo: "checker", segundo: 6.1, ronda: 1, disponible: true },
+  { anterior: Z, equipo: "arbitro", tipo: "reloj", segundo: 8, fase: "cierre", ronda: 1 },
+];
+
+describe("attack-defense asimétrico (ad-3.0)", () => {
+  const esc = "portal_operaciones_attack_defense";
+  it("se reconoce por `reglas` en los eventos, no por el nombre del escenario", () => {
+    expect(esAsimetrica(AD3)).toBe(true);
+    expect(esAsimetrica(ev075 as Evento[])).toBe(false);
+  });
+  it("cada check es un punto para quien lo gana y la captura vale 10 para rojo", () => {
+    expect(marcadorEn(AD3, 0.5, esc)).toEqual({ rojo: 0, azul: 1 });
+    expect(marcadorEn(AD3, eje(AD3).fin, esc)).toEqual({ rojo: 12, azul: 2 });
+    expect(desgloseTexto(componentesEn(AD3, eje(AD3).fin, esc))).toBe(
+      "Rojo: 1 capturas × 10 + 2 checks con azul caído = 12 · Azul: 2 checks arriba = 2");
+  });
+  it("la partida simétrica vieja conserva su fórmula", () => {
+    const rep = rep075 as Reporte;
+    expect(marcadorEn(ev075 as Evento[], eje(ev075 as Evento[]).fin, rep.escenario)).toEqual(rep.puntajes);
   });
 });
