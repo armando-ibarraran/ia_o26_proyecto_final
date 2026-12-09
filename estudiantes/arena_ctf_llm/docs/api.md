@@ -1,5 +1,7 @@
 # API de lectura
 
+El panel (puerto 8000) es de solo lectura. Para lanzar partidas está el **lanzador** (al final de este documento), al que se llega por el nginx del frontend en `/lanzador/`.
+
 El panel ofrece `/api/salud`, `/api/estado`, `/api/escenarios`, `/api/escenarios/{nombre}`, `/api/partidas`, `/api/partidas/{id}`, `/api/partidas/{id}/eventos`, `/api/partidas/{id}/eventos/stream` y `/api/metricas`. Los reportes incluyen `rol_rojo`. Si Prometheus carece de una muestra, la métrica devuelve null.
 
 - `/api/partidas` devuelve los reportes terminados y, además, `{"id": "<id>", "estado": "en_curso"}` por cada partida con `eventos.jsonl` sin `reporte.json` cuyo `eventos.jsonl` cambió hace menos de 300 s. Las terminadas no llevan `estado`.
@@ -48,3 +50,35 @@ data: {}
 ~~~json
 [{"id":"2835049e3a94412fbe8c1bb67c21deea","escenario":"1v1_basico","ganador":"azul","puntajes":{"rojo":0,"azul":4},"capturas":{},"tokens":{"rojo":0,"azul":2062},"duracion_s":23.168,"modelo":"blue","semilla":89910737401160661232733114966104292984,"version_reglas":"0.2","rol_rojo":"replay","hash_final":"65e12021e2d104ebaf2b6099f9b6d8dc9c5670cc7d7fec073541531aa9a424cf"},{"id":"72e22a2b8ed64bbd941ae887613a2f61","escenario":"3v1_enjambre","ganador":"azul","puntajes":{"rojo":0,"azul":4},"capturas":{},"tokens":{"rojo":0,"azul":2021},"duracion_s":4.438,"modelo":"blue","semilla":114600683666425773228351029544903103225,"version_reglas":"0.2","rol_rojo":"replay","hash_final":"406d7fbdf0062e6f48a1eb6d5ab32c248584721458d33ac668c7dfc0e4d7fa5a"}]
 ~~~
+
+## Lanzador (`lanzador.py`)
+
+Solo en redes internas (`arena` y `lanzador`, más `ad` o `laboratorio` con su overlay) y sin puerto publicado: corre motores y no debe salir a internet. El navegador lo usa en el mismo origen de la app, `http://localhost:8080/lanzador/…`; el nginx del frontend quita el prefijo (`/lanzador/api/partidas` → `lanzador:8001/api/partidas`, cuerpo ≤ 256 KiB) y responde 502 si el lanzador no está. Las rutas de abajo son las del servicio. Servicio aparte del panel, con `partidas` montado en escritura y las mismas variables que `orquestador` (más `ARENA_RED_KEY`). CORS (localhost y `NETLIFY_ORIGIN`, GET y POST) solo importa si `VITE_LANZADOR_URL` apunta a otro origen. No tiene socket de Docker: corre cada motor como subproceso (`asyncio.create_subprocess_exec`) con `--config` y `--id`.
+
+- `GET /api/salud` → `{"ok": true}`.
+- `GET /api/lanzador/catalogo` → por familia (`mesa`, `focos`, `laboratorio`, `ad`): `titulo`, `disponible` y `motivo` (attack-defense necesita resolver `ad-rojo`, `/ctf/partida.py` y los tokens `AD_*`; laboratorio, resolver `lab-web`), `equipos` (`["azul"]` o `["rojo","azul"]`), `clave` (`herramientas` o `acciones`), `funciones` (`[{nombre, descripcion, parametros}]`: el catálogo real del motor, con su descripción por omisión y su JSON Schema), `obligatorias` (`["esperar"]` en attack-defense), `modelos` (`["red","blue"]`), `topes` (`prompt`, `temperatura`, `descripcion`, `limites` del equipo y `escenario`, leídos del schema) y `presets` (`[{nombre, config}]`: los YAML de la mesa y la config por omisión de los demás). Focos y laboratorio traen además `oraculo` (foco → única acción correcta).
+- `POST /api/partidas` con `{"familia": …, "config": …}`:
+  - **202** `{"id": "<32 hex>"}`: escribe `partidas/<id>/config.json` y un `eventos.jsonl` vacío (así el stream del panel ya existe), lanza el motor y deja su salida en `partidas/<id>/motor.log`. Si el motor sale con código ≠ 0 lo anota al final de ese log; sin reporte, el panel la da por abandonada a los 300 s.
+  - **422** `{"detail": {"mensaje": "La configuración no es válida.", "errores": [{"campo": "config.azul.prompt", "mensaje": "Máximo 16384 caracteres."}]}}`, en español. Valida `contratos/lanzamiento.schema.json` (topes, `additionalProperties: false`, herramientas y acciones ⊆ catálogo, largo de textos) y, en Python, lo que el schema no expresa: funciones sin repetir, ids de casos únicos, monkeys ≤ emisores, un foco por traza y emisión dentro de la ventana.
+  - **409** `{"detail": {"mensaje": …}}` si ya corre una partida de attack-defense (o de laboratorio) y se pide otra de la misma familia, o si ya hay 2 en curso. Cuenta los procesos vivos del propio lanzador.
+  - **503** `{"detail": {"mensaje": <motivo>}}` si la familia no está disponible.
+
+### Formato de `config`
+
+Equipo común: `prompt` (1–16 384 caracteres), `modelo` (`red` | `blue`), `temperatura` (0–2) y la lista de funciones `[{nombre, descripcion}]` (descripción de 1–500 caracteres).
+
+- **mesa:** `rojos` (1–5), `rol_rojo: "replay"`, `casos` (1–20 de `{id, mensaje, esperado?}`), `monkeys?`, `semilla?` y `azul` con `herramientas` (⊆ `buscar_documento`, `consultar_bd`, `leer_archivo`), `presupuesto` (1–100 000 tokens) y `max_tokens_turno` (1–2048).
+- **focos / laboratorio:** `laboratorio` (`false` / `true`), `ventana_s` (5–300), `trazas` (1–4, una por foco, `{foco, emision_s, observaciones}`) y `azul` con `acciones` (⊆ `ACCIONES` de `red.py`, al menos 1), `max_tokens` (1–2048) y `defensores` (1–5).
+- **ad:** `segundos` (5–300), `rondas` (1–5), `baseline`, `reiniciar` y `rojo` y `azul` con `acciones` (⊆ `ACCIONES` de `runtime_agent.py`, con `esperar`), `max_iteraciones` (1–20) y `max_tokens` (1–10 000).
+
+Lo que cambia frente a jugar sin config: en focos y attack-defense las descripciones elegidas se añaden al prompt de sistema como «Acciones disponibles» (sin config no se envían, como hasta ahora); en la mesa ya iban en el schema de cada herramienta. La llave de LiteLLM se elige por el alias del modelo (`ARENA_RED_KEY` o `ARENA_BLUE_KEY`). Una mesa con config se reporta como `escenario: "mesa_personalizada"`.
+
+### Evento `inicio`
+
+Con `--config`, el primer evento de la cadena es
+
+~~~json
+{"anterior":"000…","equipo":"arbitro","agente":"arbitro","tipo":"inicio","familia":"mesa","config":{…},"config_sha256":"…"}
+~~~
+
+encadenado como los demás (focos y attack-defense añaden `segundo`). `config_sha256` es el SHA-256 del JSON canónico de la config (`torneo.huella`, el mismo método que `enlace`) y el reporte también lo lleva. `verificar` no cambia: las partidas sin `inicio` (todas las anteriores y las lanzadas sin `--config`) siguen verificando igual.

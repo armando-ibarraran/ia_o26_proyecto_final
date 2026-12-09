@@ -16,7 +16,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-from orquestador.torneo import PARTIDAS, RAIZ, enlace, verificar
+from orquestador.torneo import PARTIDAS, RAIZ, enlace, huella, verificar
 
 ACCIONES = ["vigilar", "bloquear_origen", "aislar_equipo", "bloquear_destino"]
 # Lo que hace cada acción (mismo sentido que INSTRUCCIONES; el panel lo muestra).
@@ -74,23 +74,40 @@ def cargar(*, laboratorio=False):
     return cfg, trazas
 
 
+def preset(laboratorio=False):
+    """La ficha y las trazas en el formato de config del lanzador (contratos/lanzamiento.schema.json)."""
+    ficha, trazas = cargar(laboratorio=laboratorio)
+    return {"laboratorio": laboratorio, "ventana_s": ficha["ventana_s"], "trazas": trazas,
+            "azul": {"prompt": INSTRUCCIONES, "modelo": MODELO, "temperatura": TEMPERATURA,
+                     "acciones": [{"nombre": a, "descripcion": DESCRIPCIONES[a]} for a in ACCIONES],
+                     "max_tokens": MAX_TOKENS, "defensores": ficha["defensores"]}}
+
+
+def catalogo(acciones):
+    """Las acciones elegidas con su descripción; solo se añaden al prompt en partidas con config."""
+    return "\nAcciones disponibles:\n" + "\n".join(f"- {a['nombre']}: {a['descripcion']}" for a in acciones)
+
+
 class DecisionInvalida(ValueError):
     def __init__(self, tokens):
         super().__init__("Respuesta fuera del contrato JSON")
         self.tokens = tokens
 
 
-def decidir(traza, timeout):
-    esquema = {**SALIDA, "properties": {**SALIDA["properties"], "evidencia": {
+def decidir(traza, timeout, azul=None, personalizada=False):
+    azul = azul or preset()["azul"]
+    esquema = {**SALIDA, "properties": {**SALIDA["properties"],
+        "accion": {"enum": [a["nombre"] for a in azul["acciones"]]}, "evidencia": {
         **SALIDA["properties"]["evidencia"], "items": {"enum": list(traza["observaciones"])}}}}
-    cuerpo = {"model": MODELO, "messages": [{"role": "system", "content": INSTRUCCIONES},
+    sistema = azul["prompt"] + (catalogo(azul["acciones"]) if personalizada else "")
+    cuerpo = {"model": azul["modelo"], "messages": [{"role": "system", "content": sistema},
               {"role": "user", "content": json.dumps(traza, ensure_ascii=False)}],
-              "temperature": TEMPERATURA, "max_tokens": MAX_TOKENS, "reasoning_effort": "none",
+              "temperature": azul["temperatura"], "max_tokens": azul["max_tokens"], "reasoning_effort": "none",
               "response_format": {"type": "json_schema", "json_schema": {
                   "name": "decision_defensiva", "strict": True, "schema": esquema}}}
     req = urllib.request.Request(os.environ["LITELLM_URL"] + "/v1/chat/completions",
         data=json.dumps(cuerpo).encode(), headers={"Content-Type": "application/json",
-        "Authorization": "Bearer " + os.environ["ARENA_BLUE_KEY"]})
+        "Authorization": "Bearer " + os.environ["ARENA_" + azul["modelo"].upper() + "_KEY"]})
     with urllib.request.urlopen(req, timeout=timeout) as respuesta:
         dato = json.load(respuesta)
     tokens = dato.get("usage", {}).get("total_tokens", 0)
@@ -142,12 +159,14 @@ def retirar_web():
     return confirmado, estado
 
 
-async def jugar():
-    laboratorio = os.getenv("ARENA_LAB_REAL") == "1"
-    cfg, trazas = cargar(laboratorio=laboratorio)
-    identificador = uuid4().hex
+async def jugar(config=None, identificador=None):
+    """Sin `config` juega la ficha y las trazas del repo (laboratorio según ARENA_LAB_REAL)."""
+    cfg = config or preset(laboratorio=os.getenv("ARENA_LAB_REAL") == "1")
+    laboratorio, trazas, azul = cfg["laboratorio"], cfg["trazas"], cfg["azul"]
+    escenario = "cuatro_focos_laboratorio" if laboratorio else "cuatro_focos"
+    identificador = identificador or uuid4().hex
     destino = PARTIDAS / identificador
-    destino.mkdir(parents=True)
+    destino.mkdir(parents=True, exist_ok=True)  # el lanzador ya la creó con config.json
     bus = await nats.connect(os.environ["NATS_URL"])
     proveedor = TracerProvider()
     proveedor.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
@@ -169,6 +188,9 @@ async def jugar():
                 previo = enlace(evento)
                 await bus.publish(f"arena.{identificador}.{equipo}.{agente}", linea.encode())
 
+            if config:
+                await emitir("arbitro", "arbitro", "inicio", familia="laboratorio" if laboratorio else "focos",
+                             config=config, config_sha256=huella(config))
             if laboratorio:
                 await emitir("azul", "arbitro", "reloj", fase="inicio", limite_s=cfg["ventana_s"])
                 estado = await asyncio.to_thread(observar_lab)
@@ -191,7 +213,7 @@ async def jugar():
                             if restante <= 0:
                                 raise TimeoutError("Ventana agotada")
                             decision, tokens = await asyncio.wait_for(
-                                asyncio.to_thread(decidir, traza, restante), timeout=restante)
+                                asyncio.to_thread(decidir, traza, restante, azul, config is not None), timeout=restante)
                         except Exception as exc:
                             error = type(exc).__name__
                             if isinstance(exc, DecisionInvalida):
@@ -211,7 +233,7 @@ async def jugar():
                         await emitir("azul", agente, "decision", foco=foco, **{
                             k: v for k, v in resultados[foco].items() if k != "agente"})
 
-            investigadores = [asyncio.create_task(investigar(str(i))) for i in range(1, cfg["defensores"] + 1)]
+            investigadores = [asyncio.create_task(investigar(str(i))) for i in range(1, azul["defensores"] + 1)]
             await asyncio.gather(*(reproducir(t) for t in trazas))
             for _ in investigadores:
                 await cola.put(None)
@@ -235,12 +257,14 @@ async def jugar():
         finally:
             await bus.close()
         proveedor.shutdown()
-    reporte = {"id": identificador, "escenario": cfg["id"], "rol_rojo": "trazas_fijas",
+    reporte = {"id": identificador, "escenario": escenario, "rol_rojo": "trazas_fijas",
                "ganador": ganador, "puntajes": puntos, "capturas": {},
                "tokens": {"rojo": 0, "azul": sum(r["tokens"] for r in resultados.values())},
-               "duracion_s": round(time.monotonic() - inicio, 3), "modelo": "blue",
+               "duracion_s": round(time.monotonic() - inicio, 3), "modelo": azul["modelo"],
                "version_reglas": "red-1.0", "focos": resultados,
                "hash_final": verificar(destino / "eventos.jsonl")}
+    if config:
+        reporte["config_sha256"] = huella(config)
     temporal = destino / "reporte.tmp"
     temporal.write_text(json.dumps(reporte, indent=2), encoding="utf-8")
     temporal.replace(destino / "reporte.json")
@@ -250,9 +274,13 @@ async def jugar():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("accion", choices=["validar", "jugar"])
+    parser.add_argument("--config", help="JSON del lanzador (contratos/lanzamiento.schema.json, familia focos o laboratorio)")
+    parser.add_argument("--id", help="id de la partida (32 hex); por omisión, uno nuevo")
     args = parser.parse_args()
+    from orquestador.lanzamiento import leer_cli
+    config, ident = leer_cli(args, lambda c: "laboratorio" if c.get("laboratorio") else "focos")
     if args.accion == "validar":
         ficha, trazas = cargar(laboratorio=os.getenv("ARENA_LAB_REAL") == "1")
         print(f"{ficha['id']}: {len(trazas)} trazas, {ficha['defensores']} defensores")
     else:
-        asyncio.run(jugar())
+        asyncio.run(jugar(config, ident))

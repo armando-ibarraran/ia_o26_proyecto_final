@@ -37,6 +37,21 @@ La app web (React, en `frontend/`) muestra las partidas, los escenarios, los age
 
 Para desarrollarla, desde `frontend/`: `npm ci && npm run dev`. La URL del panel se fija al compilar con `VITE_API_URL` (vacía: `http://localhost:8000`); en Docker se pone en `.env` (`VITE_API_URL=http://…:8000`) y se reconstruye con `docker compose up --build`; es una URL pública, nunca una llave. Si la app se sirve desde otra dirección (por ejemplo `TS_IP`), define `NETLIFY_ORIGIN` con ese origen para que el panel acepte su CORS. Detalles en [frontend/docs/](frontend/docs/README.md).
 
+### Lanzador
+
+Las partidas se lanzan desde la app: **Escenarios → Configurar y lanzar**. Ahí se elige un preset (los YAML de `escenarios/` y la config por omisión de cada motor) y se cambian prompts, modelo (`red`/`blue`), temperatura, el subconjunto de herramientas o acciones del catálogo real del motor con su descripción, los límites (con tope) y el escenario: casos de la mesa, trazas de los focos, segundos, rondas y baseline de attack-defense. La frontera del sandbox (hosts, rutas, métodos y redes) no es configurable. «Lanzar» abre la partida en vivo.
+
+Se usa desde la app en http://localhost:8080. Lo atiende el servicio `lanzador` (`lanzador.py`), que vive solo en redes internas (`arena` y `lanzador`) y no publica puerto: el nginx del frontend le pasa `/lanzador/…` (sin salida a internet fuera de LiteLLM, aunque corre motores). El lanzador valida la config contra `contratos/lanzamiento.schema.json`, la guarda en `partidas/<id>/config.json` y corre el motor como subproceso de su contenedor (sin socket de Docker). Es el único servicio, además de los motores, que escribe en `partidas`; el panel sigue de solo lectura. Admite dos partidas a la vez y una sola de attack-defense o de laboratorio; cada una tiene tope de tiempo y, si el motor falla, la partida sale «abandonada» de inmediato. No tiene autenticación: cualquiera que llegue al puerto 8080 puede lanzar partidas. Por eso ese puerto escucha solo en `127.0.0.1`, salvo que `TS_IP` lo exponga a tu red. Attack-defense y laboratorio solo están disponibles con su overlay arriba:
+
+```bash
+docker compose -f compose.yaml -f compose.ad.yaml up -d --build             # attack-defense (tokens AD_* en .env)
+docker compose -f compose.yaml -f compose.laboratorio.yaml up -d --build    # laboratorio
+```
+
+`VITE_LANZADOR_URL` normalmente va vacía (la app usa `/lanzador` en su mismo origen); con `npm run dev`, Vite pasa `/lanzador` al nginx del stack en http://localhost:8080. Las llaves solo van en `.env`.
+
+Los comandos de terminal siguen funcionando igual (sin config): `make partida E=1v1_basico`, `make partida-red`, el laboratorio con `docker compose -f compose.yaml -f compose.gpu.yaml -f compose.laboratorio.yaml run --build --rm --no-deps orquestador python -m orquestador.red jugar` y attack-defense con `scripts/partida-ad.ps1` (que no pasa `-Reiniciar` a `partida.py`). Los tres motores aceptan además `--config <ruta.json> --id <32 hex>`, que es lo que usa el lanzador.
+
 ## Datos y modelos
 
 La bandera, los activos y los eventos de la partida son sintéticos y se generan localmente. El modelo probado es `Qwen/Qwen3-4B`, servido con Ollama como `qwen3:4b`; su ficha declara licencia Apache 2.0: [modelo Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B). Para obtenerlo en Ollama se usa `ollama pull qwen3:4b`, descrito arriba. Los pesos quedan en el almacén local, no en Git. También se puede usar una copia ya descargada configurando `MODELO_RUTA` y `MODELO_NOMBRE` en `.env`.
