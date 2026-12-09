@@ -30,7 +30,7 @@ def preset_ad():
         "modelo": runtime_agent.MODELS[t], "temperatura": runtime_agent.TEMPERATURA,
         "acciones": [{"nombre": a, "descripcion": runtime_agent.DESCRIPCIONES[a]} for a in runtime_agent.ACCIONES],
         "max_iteraciones": runtime_agent.MAX_ITERACIONES, "max_tokens": runtime_agent.MAX_TOKENS}
-    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": False, "rojo": equipo("rojo"), "azul": equipo("azul")}
+    return {"segundos": 30, "rondas": 2, "baseline": False, "reiniciar": True, "rojo": equipo("rojo"), "azul": equipo("azul")}
 
 
 def presets(familia):
