@@ -122,3 +122,23 @@ def test_observacion_en_ingles_sin_tokens_ni_bandera():
     obs = runtime_agent.observacion("rojo", {"ids": {"azul": "azul_abc"}}, 10, hist)
     assert set(obs) == {"role", "target", "remaining_s", "hints", "history"}
     assert obs["history"] == [{"action": "capturar", "result": {"presentada": True}}]
+
+
+def test_niveles_de_pista_sin_filtraciones():
+    import runtime_agent
+    task = {"ids": {"azul": "azul_abc"}}
+    for team in ("rojo", "azul"):
+        n0, n1, n2 = (json.dumps(runtime_agent.pistas(team, task, n)) for n in (0, 1, 2))
+        assert n0 == "{}"
+        assert "subtasks" in n1
+        # el id de la bandera, las rutas y los controles de política solo aparecen en el nivel 2
+        for secreto in ("azul_abc", "/api/v1/assets/", "/admin/politica", "exigir_token", "proteger_ops", "/ops/disable"):
+            assert secreto not in n0 and secreto not in n1, (team, secreto)
+    assert "azul_abc" in json.dumps(runtime_agent.pistas("rojo", task, 2))
+    assert "azul_abc" not in json.dumps(runtime_agent.pistas("azul", task, 2))  # azul nunca lo recibe
+
+
+def test_la_observacion_usa_el_nivel_de_la_tarea():
+    import runtime_agent
+    assert runtime_agent.observacion("rojo", {"ids": {"azul": "x"}, "nivel_pista": 0}, 5, [])["hints"] == {}
+    assert "flag_record_id" in runtime_agent.observacion("rojo", {"ids": {"azul": "x"}}, 5, [])["hints"]  # por omisión, 2

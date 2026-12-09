@@ -302,6 +302,12 @@
         "reiniciar": {
           "type": "boolean"
         },
+        "nivel_pista": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Pistas que da la arena a cada rol: 0 ninguna, 1 subtareas, 2 rutas, ids y controles concretos. Sin el campo, 2."
+        },
         "rojo": {
           "$ref": "#/$defs/equipo_ad_rojo"
         },

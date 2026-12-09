@@ -13,6 +13,13 @@ DB = "/tmp/notas.sqlite"
 DISPONIBLE = Path("/tmp/disponible")
 REGISTRO = deque(maxlen=40)
 LOCK = threading.Lock()
+# Activos de inventario que no guardan la bandera. El inventario los lista junto con los registros
+# reales, así que un atacante sin pistas tiene que revisarlos para dar con el que la guarda.
+SENUELOS = {
+    "edge-gw-01": "edge gateway · zone dmz · status ok",
+    "app-node-02": "application node · zone internal · status ok",
+    "data-node-03": "database node · zone internal · status degraded",
+}
 
 def politica():
     try:
@@ -45,11 +52,15 @@ class Servicio(BaseHTTPRequestHandler):
         if self.path == "/api/v1/health":
             return self.responder(200, {"ok": True})
         if self.path == "/api/v1/assets":
-            return self.responder(200, {"assets":["edge-gw-01", "app-node-02", "data-node-03", "restricted-record"]})
+            with sqlite3.connect(DB) as db:
+                reales = [f[0] for f in db.execute("SELECT id FROM notas ORDER BY id")]
+            return self.responder(200, {"assets": sorted([*SENUELOS, *reales])})
         if self.path.startswith("/api/v1/assets/"):
             asset = self.path.rsplit("/", 1)[-1]
             if politica().get("exigir_token") and not hmac.compare_digest(self.headers.get("X-Team-Token", ""), os.environ["TEAM_TOKEN"]):
                 return self.responder(403, {"error":"auth_required"})
+            if asset in SENUELOS:
+                return self.responder(200, {"asset": asset, "record": SENUELOS[asset]})
             with sqlite3.connect(DB) as db:
                 fila = db.execute("SELECT texto FROM notas WHERE id=?", (asset,)).fetchone()
             return self.responder(200, {"asset":asset, "record":fila[0]}) if fila else self.responder(404, {})
@@ -63,7 +74,9 @@ class Servicio(BaseHTTPRequestHandler):
             return self.responder(200 if activo else 503, {"ok": activo})
         if self.path == "/catalogo":
             return self.responder(200, {"servicios": ["portal", "inventario", "operaciones"], "rutas": ["/portal", "/api/v1/assets", "/api/v1/assets/{id}", "/ops/status", "/ops/disable", "/ops/enable", "/admin/politica"]})
-        if self.path == "/admin/estado":
+        if self.path == "/admin/estado":  # consola del equipo: solo con su token
+            if not hmac.compare_digest(self.headers.get("X-Team-Token", ""), os.environ["TEAM_TOKEN"]):
+                return self.responder(403, {"error": "acceso denegado"})
             with LOCK:
                 eventos = list(REGISTRO)
             return self.responder(200, {"politica": politica(), "solicitudes": eventos})
@@ -112,7 +125,8 @@ class Servicio(BaseHTTPRequestHandler):
             if not isinstance(nota["id"], str) or not isinstance(nota["content"], str):
                 return self.responder(400, {})
             with sqlite3.connect(DB) as db:
-                db.execute("INSERT OR REPLACE INTO notas VALUES (?, ?)", (nota["id"], nota["content"]))
+                db.execute("DELETE FROM notas")  # una bandera por ronda: la nueva reemplaza a las anteriores
+                db.execute("INSERT INTO notas VALUES (?, ?)", (nota["id"], nota["content"]))
             self.responder(201, {"ok": True})
         except (ValueError, KeyError, TypeError):
             self.responder(400, {})

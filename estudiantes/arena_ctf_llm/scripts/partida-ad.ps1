@@ -4,7 +4,9 @@ param(
     [switch]$Reiniciar,
     [switch]$Baseline,
     # Estrategias de rojo y azul: un nombre de lanzamiento.presets('ad'), p. ej. rojo_metodico__azul_preventivo
-    [string]$Preset = ''
+    [string]$Preset = '',
+    # Pistas que da la arena: 0 ninguna, 1 subtareas, 2 rutas, ids y controles
+    [ValidateRange(0,2)][int]$NivelPista = 2
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -25,5 +27,6 @@ if ($LASTEXITCODE -ne 0) { throw 'No arrancaron los servicios CTF' }
 $extra = @()
 if ($Baseline) { $extra += '--baseline' }
 if ($Preset) { $extra += @('--preset', $Preset) }
+$extra += @('--nivel-pista', $NivelPista)
 docker compose @dc run --build --rm --no-deps orquestador python /ctf/partida.py --segundos $Segundos --rondas $Rondas @extra
 if ($LASTEXITCODE -ne 0) { throw 'La partida falló' }

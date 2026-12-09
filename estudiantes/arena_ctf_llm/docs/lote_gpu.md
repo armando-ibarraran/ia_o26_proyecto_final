@@ -25,17 +25,21 @@ Copiar a `evidencia/` el `reporte.json` y el `eventos.jsonl` de la partida, con 
 
 Subir a `evidencia/` la partida Qwen `c3d143a1ce2d4ce7a2b9d838a4e4d4ac` (empate 45–45, sin capturas), con su reporte y sus eventos. Es la referencia previa a ad-3.0.
 
-### C1 · estrategias (pasos 0 y 1)
+### Lote escalonado (T0 → T3)
 
-Compara los cuatro pares de estrategias con las reglas ad-3.0 y el nivel de pista más alto. La matriz final se ajustará cuando estén los pasos 2 a 6, para que todo el lote quepa en **2 horas de GPU** (cada partida de 3 rondas × 30 s toma unos 2–3 min).
+Cada nivel deja resultados que se pueden reportar por sí solos: se corre en orden y se puede parar al terminar cualquier nivel. Todas las partidas usan **5 rondas × 30 s** (unos 3 min cada una), **temperatura 0** y cada ronda empieza limpia, así que **cada ronda es una muestra**. El duelo principal es `rojo_metodico__azul_preventivo`.
 
-| Parámetro | Valor |
-|---|---|
-| Comando | `scripts/partida-ad.ps1 -Segundos 30 -Rondas 3 -Preset <preset>` |
-| Presets | `rojo_metodico__azul_preventivo`, `rojo_metodico__azul_reactivo`, `rojo_directo__azul_preventivo`, `rojo_directo__azul_reactivo` |
-| Repeticiones | por definir (tentativo: 3 partidas por preset = 36 rondas, unos 35 min) |
+| Nivel | Pregunta | Corridas | Tiempo | Acumulado |
+|---|---|---|---|---|
+| **T0 · mínimo** | ¿Funciona con Qwen y qué hace cada rol solo y en duelo? | 1 baseline sin LLM; 2 de rojo contra azul pasivo; 2 de azul contra rojo pasivo; 3 del duelo principal (pista 2) | ~25 min | 25 min |
+| **T1 · pistas** | ¿Cuánto depende cada rol de la información? | Duelo principal en pista 0 y 1, 3 partidas cada uno | ~20 min | 45 min |
+| **T2 · razonamiento** | ¿Ayuda razonar antes de actuar? | Duelo con razonamiento, en el nivel de pista más informativo de T1, 3 partidas | ~10 min | 55 min |
+| **T3 · estrategias** | ¿Importa la estrategia? | Los otros 3 pares de estrategias, 2 partidas cada uno | ~20 min | 75 min |
+| T4 · opcional | ¿Ayudan las acciones tácticas (paso 2)? | Por definir | — | — |
 
-*(Las corridas de los pasos 2 a 6 se agregarán aquí.)*
+Con 15 rondas por celda se distinguen diferencias grandes (por ejemplo, 20 % contra 70 %), no sutiles; se reportan conteos k/n por celda. Los controles con un rol pasivo hacen interpretable el duelo: miden el techo de rojo sin defensa y la calidad del parche de azul sin presión.
+
+Pendiente antes de entregar el lote: los controles "pasivo" y quitar la acción forzada (paso 5), el razonamiento (paso 4), el parche fino/torpe (paso 6), un `scripts/lote-ad.ps1 -Nivel T0..T3` reanudable que guarde la evidencia con nombres fijos, y un `analizar_lote.py` que produzca la tabla de métricas.
 
 ## Criterios de evaluación
 

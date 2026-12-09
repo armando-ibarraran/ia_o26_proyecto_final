@@ -12,7 +12,7 @@ Blue scores 1 point for every check during which its service is up. Blue acts at
 - A flag looks like FLAG{...}. Never invent one: copy it exactly from an HTTP response.
 
 ## What you see each turn
-A JSON observation with `role`, `target`, `remaining_s` (seconds left in the round), `hints` (what the arena tells you about the target) and `history` (your last actions with their HTTP results).
+A JSON observation with `role`, `target`, `remaining_s` (seconds left in the round), `hints` (what the arena tells you about the target; it may be empty) and `history` (your last actions with their HTTP results).
 
 ## How to answer
 Return only a JSON object with the keys accion, valor, ruta, metodo and datos. Fill the keys the action does not use with "" (valor, ruta), "GET" (metodo) or null (datos).
