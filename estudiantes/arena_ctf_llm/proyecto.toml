@@ -1,6 +1,6 @@
 # Los datos de tu proyecto. Llena todo; el check del PR lo revisa.
-estado = "propuesta"   # "propuesta" en el primer PR; "entrega" en el segundo
+estado = "entrega"
 titulo = "Arena CTF para agentes LLM"
-tema = "Sandboxes donde agentes LLM juegan capture the flag (varios contra uno, distintos modelos, prompts, tools y fine-tuning); usa la unidad de agentes"
+tema = "Sandboxes donde LLMs juegan capture the flag"
 equipo = ["armando-ibarraran", "F-Retama", "Typhoid183"]
-demo = ""              # URL de la demo; vacío en la propuesta
+demo = "https://www.canva.com/design/DAHdRKq0ZzI/lUzeJLXZgXWz2ZA5pDnnkg/edit?ui=e30"              # URL de la demo; vacío en la propuesta
