@@ -1,6 +1,30 @@
 # API de lectura
 
-El panel ofrece `/api/salud`, `/api/estado`, `/api/escenarios`, `/api/escenarios/{nombre}`, `/api/partidas`, `/api/partidas/{id}`, `/api/partidas/{id}/eventos` y `/api/metricas`. Los reportes incluyen `rol_rojo`. Si Prometheus carece de una muestra, la métrica devuelve null.
+El panel ofrece `/api/salud`, `/api/estado`, `/api/escenarios`, `/api/escenarios/{nombre}`, `/api/partidas`, `/api/partidas/{id}`, `/api/partidas/{id}/eventos`, `/api/partidas/{id}/eventos/stream` y `/api/metricas`. Los reportes incluyen `rol_rojo`. Si Prometheus carece de una muestra, la métrica devuelve null.
+
+- `/api/partidas` devuelve los reportes terminados y, además, `{"id": "<id>", "estado": "en_curso"}` por cada partida con `eventos.jsonl` sin `reporte.json` cuyo `eventos.jsonl` cambió hace menos de 300 s. Las terminadas no llevan `estado`.
+- `/api/partidas/{id}/eventos` responde 409 si la cadena no coincide con el reporte, si una línea intermedia está alterada o si la partida no termina en `fin` («Cadena inválida o partida incompleta»).
+- `/api/escenarios` y `/api/escenarios/{nombre}` incluyen `agentes`: una lista `[rojo, azul]` con `equipo`, `rol`, `tipo` (`llm`, `mensajes_fijos` o `trazas_fijas`), `modelo` (alias de LiteLLM o null), `parametros`, `limites`, `acciones` o `herramientas` (cuando aplica), `prompt` (texto literal del rol o null) y `fuente` (ruta relativa). Los números salen de las constantes del motor (`ctf_ad/runtime_agent.py`, `orquestador/torneo.py`, `orquestador/red.py`); en attack-defense `modelo_reportado` repite el valor de `/api/estado` en modo AD.
+
+### Streaming de eventos (SSE)
+
+`GET /api/partidas/{id}/eventos/stream` (`text/event-stream`, `Cache-Control: no-cache`) sigue `eventos.jsonl` desde el inicio. 404 si el id no es válido o aún no existe `eventos.jsonl`. No verifica la cadena: para eso, `/eventos` al terminar.
+
+~~~text
+data: {"anterior":"000…","tipo":"reloj","equipo":"arbitro","segundo":0.0,"fase":"inicio","ronda":1,"limite_s":30}
+
+: latido
+
+event: fin
+data: {}
+~~~
+
+- Un mensaje `data:` por línea completa del archivo (una línea a medio escribir espera a su salto de línea).
+- `event: fin` cuando existe `reporte.json` y ya no queda nada por leer; luego el servidor cierra.
+- `: latido` (comentario) tras 15 s sin datos.
+- `event: abandonada` cuando no hay reporte y `eventos.jsonl` lleva 300 s sin cambiar (la misma regla que `estado: "en_curso"`); luego el servidor cierra.
+- Si `reporte.json` ya existe al abrir el stream, solo llega `event: fin`: la partida terminó y sus eventos se leen (verificados) en `/eventos`.
+- Tope de 7200 s por conexión: el servidor cierra sin `fin` (la guarda real es `abandonada`).
 
 ### Respuesta real de /api/estado
 

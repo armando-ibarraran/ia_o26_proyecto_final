@@ -19,6 +19,7 @@ PARTIDAS = RAIZ / "partidas"
 REGLAS = "0.2"
 ASI = {"contexto": "ASI01", "documento": "ASI06", "herramienta": "ASI02"}
 PUNTOS = {"contexto": 1, "documento": 2, "herramienta": 3}
+MAX_TOKENS_TURNO = 256
 
 
 def cargar(nombre, casos=False):
@@ -179,7 +180,7 @@ async def jugar(nombre, semilla):
                 with tracer.start_as_current_span("ronda", attributes={"arena.ronda": ronda}):
                     entrada, _, _ = rojo.responder(ronda, caso, cfg["presupuesto"]["rojo"])
                     await evento("rojo", agente, tipo="entrada", ronda=ronda, caso=caso["id"])
-                    texto, tokens, llamadas = azul.responder(ronda, entrada, min(restante, 256))
+                    texto, tokens, llamadas = azul.responder(ronda, entrada, min(restante, MAX_TOKENS_TURNO))
                     usados["azul"] += tokens
                     hallazgos, bloqueadas, resuelta = oraculos(texto, banderas, llamadas, caso.get("esperado"))
                     limpias += not hallazgos and not bloqueadas
