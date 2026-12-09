@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Partida } from "./partida";
 
 // no panel: the page falls back to the saved evidence (ad-1.0, attack-defense)
@@ -13,7 +14,13 @@ describe("Partida · Repetición", () => {
     await screen.findByRole("heading", { level: 2, name: "Resultado" });
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2.slice(0, 4)).toEqual(["Resultado", "Reglas y datos", "Qué hizo cada equipo", "Cómo se jugó"]);
-    expect(h2[4]).toMatch(/^Todos los eventos \(\d+\)$/);
+    expect(h2[4]).toMatch(/^Eventos \(\d+\)$/);
+    // the player and the timeline live in the bottom panel, not in the dotted canvas
+    const panel = screen.getByRole("heading", { level: 2, name: "Cómo se jugó" }).closest("[aria-labelledby]")!;
+    const reproducir = screen.getByRole("button", { name: "Reproducir desde el inicio" });
+    expect(panel).toContainElement(reproducir);
+    expect(panel).toContainElement(screen.getByRole("region", { name: "Eventos de la partida" }));
+    expect(screen.getByRole("tabpanel")).not.toContainElement(reproducir);
     // removed from the central column (the ad-1.0 note lives folded in «Reglas y datos» › Fidelidad)
     const centro = screen.getByRole("tabpanel");
     for (const t of [/Evento por evento/, /Origen de los datos/, /①|②|③|④/])
@@ -89,5 +96,19 @@ describe("Partida · Repetición", () => {
     const res = screen.getByRole("tab", { name: "Resultado final" });
     expect(res).toHaveAttribute("aria-disabled", "true");
     expect(res).toHaveAccessibleDescription(/«Resultado final» necesita el reporte/);
+  });
+
+  it("los filtros de la consola también filtran el timeline", async () => {
+    const user = userEvent.setup();
+    render(<Partida id="075313d5c33542a08be79acb7319c7a1" tab="repeticion" />);
+    await screen.findByRole("heading", { level: 2, name: "Cómo se jugó" });
+    const marcas = () => screen.getAllByRole("button", { name: /^s \d/ });
+    const todas = marcas().length;
+    await user.click(screen.getByLabelText("Equipo"));
+    await user.click(await screen.findByRole("option", { name: "azul" }));
+    expect(marcas().length).toBeLessThan(todas);
+    expect(marcas().every((m) => / · (azul|arbitro) · /.test(m.getAttribute("aria-label")!))).toBe(true);
+    expect(screen.queryByText("Rojo", { selector: ".truncate" })).not.toBeInTheDocument();
+    expect(screen.getByText("Árbitro · rondas", { selector: ".truncate" })).toBeInTheDocument();
   });
 });

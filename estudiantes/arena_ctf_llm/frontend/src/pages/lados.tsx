@@ -350,6 +350,16 @@ export function lineaRed(ev: Evento[], fin: number): Linea {
   };
 }
 
+/** The timeline under the console filters: marks whose event does not pass `pasa` are not drawn;
+ *  with `ocultarVacios` (a team filter) the lanes left without marks go away, except the referee's,
+ *  which keeps the axis (its rounds). Cursor, future/current and clicks are untouched. */
+export function filtrarLinea(linea: Linea, ev: Evento[], pasa: (e: Evento) => boolean, ocultarVacios: boolean): Linea {
+  const carriles = linea.carriles
+    .map((c) => ({ ...c, marks: c.marks.filter((m) => pasa(ev[m.i])) }))
+    .filter((c) => !ocultarVacios || c.team === "arbitro" || c.marks.length > 0);
+  return { ...linea, carriles };
+}
+
 /* ===== rules (inspector · Reglas) ===== */
 export function reglas(fam: Familia, ev: Evento[], rep: Reporte): Array<[string, string]> {
   if (fam === "ad") {

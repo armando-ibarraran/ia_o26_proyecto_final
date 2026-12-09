@@ -28,7 +28,7 @@ import {
 } from "@/lib/eventos";
 import { useApi } from "@/lib/use-api";
 import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
-import { ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
+import { filtrarLinea, ladoAD, ladoMesa, ladoRed, lineaAD, lineaMesa, lineaRed, reglas, type Linea } from "./lados";
 import { Marco } from "./marco";
 
 type Tab = "repeticion" | "resultado";
@@ -37,6 +37,7 @@ const FALLO_EVENTOS = "El panel no pudo entregar los eventos de esta partida (fa
 const LIVE_TXT = "La partida ya terminó: «En vivo» solo aplica a partidas en curso.";
 const RESULTADO_TXT = "«Resultado final» necesita el reporte, que se escribe al terminar la partida";
 const VERIFICA_AL_FINAL = "Se verifica al terminar la partida";
+const SIN_FILTRO = "Sin eventos con estos filtros.";
 const INCOMPLETA = "Partida incompleta: el motor dejó de escribir sin reporte.";
 const SIN_SEGUIR = "No se pudo seguir la partida (¿terminó, no existe o el panel se reinició?)";
 const AVISO = "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0";
@@ -367,18 +368,52 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     </>
   );
 
+  // the same filters (same predicate) hide marks, and with «Equipo» the lanes left empty; the referee stays
+  const lineaVis = filtrarLinea(linea, ev, pasa, quien !== "todos");
+  const sinMarcas = lineaVis.carriles.every((c) => c.marks.length === 0);
+
+  // bottom panel (IDE style): head with the filters, then player + timeline (fixed) and the event list (scrolls)
   const consola = (
-    <Console>
+    <Console aria-labelledby="como-h">
       <ConsoleHead>
-        <h2 className="m-0 px-1 py-2 text-ui font-semibold">Todos los eventos ({last + 1 < ev.length ? `${last + 1} de ${ev.length}` : ev.length})</h2>
+        <h2 id="como-h" className="m-0 px-1 py-2 text-ui font-semibold">Cómo se jugó</h2>
         <ConsoleFilters>
           {filtro(conAgente ? "Quién" : "Equipo", "f-quien", quien, setQuien, opQuien)}
           {filtro("Tipo", "f-tipo", tipo, setTipo, opTipo)}
         </ConsoleFilters>
       </ConsoleHead>
+      <div className="grid gap-2 px-2.5 py-2 border-b border-border min-w-0">
+        <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing || pb.sigue} speed={pb.speed} onSeek={(t) => irA(t)}
+          live={vivo} onNow={vivo && !pb.sigue ? () => { setSel(null); pb.ahora(); } : undefined}
+          onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
+          onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} end={modo} />
+        {sinMarcas ? <p className="m-0 py-2 text-sm text-text-2">{SIN_FILTRO}</p> : (
+          <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>
+            {lineaVis.carriles.map((c) => (
+              <GanttRow key={c.label} label={<><TeamSquare team={c.team} /><span className="truncate">{c.label}</span></>}>
+                {(c.spans ?? []).map((s, k) => <GanttBar key={k} start={pct(s.a, linea.max)} width={pct(s.b - s.a, linea.max)} tone={s.tone} />)}
+                <GanttCursor at={cursorAt} />
+                {c.marks.map((m) => (
+                  <GanttMark key={m.i} at={pct(m.at, linea.max)} forma={m.forma} tone={m.tone} label={m.label}
+                    future={ts[m.i] > T} current={m.i === cur} onClick={() => saltar(m.i)} />
+                ))}
+              </GanttRow>
+            ))}
+          </Gantt>
+        )}
+        <details className="text-sm text-text-2 min-w-0">
+          <summary className="cursor-pointer w-fit max-md:min-h-11">Leyenda</summary>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 m-0 mt-1 p-0 list-none">
+            {linea.leyenda.map((c) => (
+              <li key={c.texto} className="flex items-center gap-1.5"><GanttGlyph forma={c.forma} tone={c.tone} />{c.texto}</li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <h2 className="m-0 px-3 pt-2 text-sm font-semibold text-text-2">Eventos ({lineas.length < ev.length ? `${lineas.length} de ${ev.length}` : ev.length})</h2>
       <ConsoleBody ref={body} role="region" aria-label="Eventos de la partida" tabIndex={0}>
         {lineas.length === 0 && (
-          <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : "Sin eventos con estos filtros."}</p>
+          <p className="m-0 text-sm text-text-2">{last < 0 ? "Aún no hay eventos en este punto." : SIN_FILTRO}</p>
         )}
         {lineas.map(([e, i]) => (
           <EventLine key={i} n={i + 1} t={e.segundo != null ? `s ${e.segundo.toFixed(3)}` : `turno ${ts[i]}`} type={e.tipo} team={e.equipo}
@@ -464,35 +499,6 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
                 </Lane>
               ))}
             </Lanes>
-            <Paso>Cómo se jugó</Paso>
-            <Card>
-              <CardBody>
-                <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing || pb.sigue} speed={pb.speed} onSeek={(t) => irA(t)}
-                  live={vivo} onNow={vivo && !pb.sigue ? () => { setSel(null); pb.ahora(); } : undefined}
-                  onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
-                  onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} end={modo} />
-                <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>
-                  {linea.carriles.map((c) => (
-                    <GanttRow key={c.label} label={<><TeamSquare team={c.team} /><span className="truncate">{c.label}</span></>}>
-                      {(c.spans ?? []).map((s, k) => <GanttBar key={k} start={pct(s.a, linea.max)} width={pct(s.b - s.a, linea.max)} tone={s.tone} />)}
-                      <GanttCursor at={cursorAt} />
-                      {c.marks.map((m) => (
-                        <GanttMark key={m.i} at={pct(m.at, linea.max)} forma={m.forma} tone={m.tone} label={m.label}
-                          future={ts[m.i] > T} current={m.i === cur} onClick={() => saltar(m.i)} />
-                      ))}
-                    </GanttRow>
-                  ))}
-                </Gantt>
-                <details className="text-sm text-text-2 min-w-0">
-                  <summary className="cursor-pointer w-fit max-md:min-h-11">Leyenda</summary>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1 m-0 mt-1 p-0 list-none">
-                    {linea.leyenda.map((c) => (
-                      <li key={c.texto} className="flex items-center gap-1.5"><GanttGlyph forma={c.forma} tone={c.tone} />{c.texto}</li>
-                    ))}
-                  </ul>
-                </details>
-              </CardBody>
-            </Card>
           </>,
         )}
       </Canvas>

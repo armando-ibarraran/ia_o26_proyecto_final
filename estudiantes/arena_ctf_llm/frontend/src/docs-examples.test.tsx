@@ -206,7 +206,7 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
       <>
 <Console>
   <ConsoleHead>
-    <h2>Todos los eventos (12 de 71)</h2>
+    <h2>Cómo se jugó</h2>
     <ConsoleFilters><label htmlFor="f-q">Quién</label><Select defaultValue="todos"><SelectTrigger id="f-q" width="auto"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">todos</SelectItem></SelectContent></Select></ConsoleFilters>
   </ConsoleHead>
   <ConsoleBody role="region" aria-label="Eventos de la partida" tabIndex={0}>

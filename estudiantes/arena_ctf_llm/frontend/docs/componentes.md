@@ -170,7 +170,7 @@ Pares propiedad–valor.
 ```
 
 ### Console y EventLine
-Consola de la partida: «Todos los eventos», con filtros «Quién» y «Tipo» y un sobre por evento.
+Panel inferior de la partida, «Cómo se jugó»: cabecera con filtros «Quién» (o «Equipo») y «Tipo»; en la partida, entre la cabecera y `ConsoleBody` van el `Player` y el `Gantt` (que usan los mismos filtros) y el `h2` «Eventos (N de M)»; luego un sobre por evento.
 - Import: `import { Console, ConsoleHead, ConsoleFilters, ConsoleBody, EventLine } from "@/components/ui/console";`
 - `ConsoleFilters` agrupa los pares etiqueta + `Select`. `ConsoleBody` hace scroll propio; dale `role="region"`, `aria-label` y `tabIndex={0}`.
 - Props de `EventLine` (el sobre de evento, un `<button>`):
@@ -183,7 +183,7 @@ Consola de la partida: «Todos los eventos», con filtros «Quién» y «Tipo» 
 ```tsx
 <Console>
   <ConsoleHead>
-    <h2>Todos los eventos (12 de 71)</h2>
+    <h2>Cómo se jugó</h2>
     <ConsoleFilters><label htmlFor="f-q">Quién</label><Select defaultValue="todos"><SelectTrigger id="f-q" width="auto"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">todos</SelectItem></SelectContent></Select></ConsoleFilters>
   </ConsoleHead>
   <ConsoleBody role="region" aria-label="Eventos de la partida" tabIndex={0}>
