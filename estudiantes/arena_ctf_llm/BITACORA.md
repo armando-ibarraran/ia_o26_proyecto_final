@@ -19,3 +19,4 @@ No subas caras ni datos personales: el repo es público.
 | 2026-12-03 | Typhoid183 | Ejecuté ambos Qwen en CTF de notas con capturas HTTP y árbitro. | evidencia/2026-12-03-ad-075313d5c33542a08be79acb7319c7a1.json |
 | 2026-12-07 | Typhoid183 | Probé el portal y el inventario, la interrupción HTTP al rival, el parche defensivo 403 y la restauración de ambos servicios. | evidencia/2026-12-07-attack-defense-http.txt |
 | 2026-12-08 | armando-ibarraran | Diseñé la Propuesta A 3.0 (cuatro escenarios, reproductor, en vivo, agentes) y la validé con pruebas de comprensión a ciegas sobre capturas. | evidencia/2026-12-08-maqueta-3-comprension.md |
+| 2026-12-08 | armando-ibarraran | Probé a mano el modo en vivo por SSE (con una partida simulada a partir de la evidencia 075313d5), el 409 de cadena alterada, la partida abandonada y los agentes por API. | evidencia/2026-12-08-en-vivo-sse.txt |
