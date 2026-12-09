@@ -1,4 +1,5 @@
-import { API_URL, ErrorHttp, EVIDENCIA, eventos, partida, partidaConEventos, partidas } from "./api";
+import { API_URL, ErrorHttp, EVIDENCIA, eventos, partida, partidaConEventos, partidas, seguirPartida } from "./api";
+import type { Reporte } from "./eventos";
 
 const ID = "075313d5c33542a08be79acb7319c7a1";
 const responde = (status: number, cuerpo: string) =>
@@ -13,7 +14,7 @@ describe("api del panel", () => {
     const r = await partidas();
     expect(f).toHaveBeenCalledWith(`${API_URL}/api/partidas`);
     expect(r.origen).toBe("panel");
-    expect(r.datos[0].semilla).toBe("114600683666425773228351029544903103225");
+    expect((r.datos[0] as Reporte).semilla).toBe("114600683666425773228351029544903103225");
   });
 
   it("200 en eventos: cadena íntegra", async () => {
@@ -60,5 +61,64 @@ describe("api del panel", () => {
     sinRed();
     const [p, e] = await partidaConEventos(ID);
     expect([p.origen, e.origen, e.cadena]).toEqual(["evidencia", "evidencia", "sin_verificar"]);
+  });
+});
+
+/** Minimal EventSource: jsdom has none. */
+class FakeES {
+  static ultimo: FakeES;
+  onmessage: ((m: MessageEvent<string>) => void) | null = null;
+  onerror: (() => void) | null = null;
+  cerrado = false;
+  oyentes: Record<string, () => void> = {};
+  constructor(public url: string) {
+    FakeES.ultimo = this;
+  }
+  addEventListener(tipo: string, f: () => void) {
+    this.oyentes[tipo] = f;
+  }
+  close() {
+    this.cerrado = true;
+  }
+  emitir(dato: unknown) {
+    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(dato) }));
+  }
+}
+
+describe("seguirPartida (SSE)", () => {
+  beforeEach(() => vi.stubGlobal("EventSource", FakeES));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("entrega cada evento y cierra con fin", () => {
+    const onEvento = vi.fn(), onFin = vi.fn();
+    seguirPartida("abc", onEvento, onFin);
+    const es = FakeES.ultimo;
+    expect(es.url).toBe(`${API_URL}/api/partidas/abc/eventos/stream`);
+    es.emitir({ tipo: "reloj", equipo: "arbitro" });
+    es.emitir({ tipo: "checker", equipo: "rojo" });
+    expect(onEvento.mock.calls.map(([e]) => e.tipo)).toEqual(["reloj", "checker"]);
+    es.oyentes.fin();
+    expect(es.cerrado).toBe(true);
+    expect(onFin).toHaveBeenCalledWith("fin");
+  });
+
+  it("abandonada cierra y lo dice", () => {
+    const onFin = vi.fn();
+    seguirPartida("abc", () => {}, onFin);
+    FakeES.ultimo.oyentes.abandonada();
+    expect(FakeES.ultimo.cerrado).toBe(true);
+    expect(onFin).toHaveBeenCalledWith("abandonada");
+  });
+
+  it("un error cierra y avisa; desmontar cierra", () => {
+    const onFin = vi.fn();
+    seguirPartida("abc", () => {}, onFin);
+    FakeES.ultimo.onerror?.();
+    expect(FakeES.ultimo.cerrado).toBe(true);
+    expect(onFin).toHaveBeenCalledWith("error");
+    const cerrar = seguirPartida("def", () => {}, () => {});
+    expect(FakeES.ultimo.cerrado).toBe(false);
+    cerrar();
+    expect(FakeES.ultimo.cerrado).toBe(true);
   });
 });

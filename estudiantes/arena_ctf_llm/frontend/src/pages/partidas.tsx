@@ -4,16 +4,17 @@ import { Button } from "@/components/ui/button";
 import { CopyCommand } from "@/components/ui/copy-command";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHead } from "@/components/ui/page-head";
-import { Pill } from "@/components/ui/pill";
+import { LivePill, Pill } from "@/components/ui/pill";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ESCENARIOS } from "@/data/escenarios";
-import { partidas } from "@/lib/api";
-import { familia, type Familia } from "@/lib/eventos";
+import { partidas, type FilaPartida } from "@/lib/api";
+import { familia, type Familia, type Reporte } from "@/lib/eventos";
 import { useApi } from "@/lib/use-api";
 import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir } from "./comun";
 
 const FAMILIAS = Object.keys(ESCENARIOS) as Familia[];
+const terminada = (p: FilaPartida): p is Reporte & { estado?: undefined } => p.estado !== "en_curso";
 
 export function Partidas({ filtro }: { filtro?: Familia }) {
   const r = useApi(partidas, []);
@@ -53,7 +54,23 @@ export function Partidas({ filtro }: { filtro?: Familia }) {
                 </tr>
               </TableHeader>
               <TableBody>
+                {/* in progress: on top, only without a filter (the scenario is known once events arrive) */}
+                {!filtro && r.datos.datos.filter((p) => !terminada(p)).map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" className="font-mono" aria-label={`Abrir partida en curso ${corto(p.id)}`}
+                        onClick={() => ir({ pagina: "partida", id: p.id })}>
+                        {corto(p.id)}
+                      </Button>
+                    </TableCell>
+                    <TableCell wrap><span className="flex flex-wrap items-center gap-2"><LivePill />se sabrá con los eventos</span></TableCell>
+                    <TableCell><Pill>en curso</Pill></TableCell>
+                    <TableCell>—</TableCell>
+                    <TableCell>…</TableCell>
+                  </TableRow>
+                ))}
                 {r.datos.datos
+                  .filter(terminada)
                   .filter((p) => !filtro || familia(p.escenario) === filtro)
                   .map((p) => (
                     <TableRow key={p.id}>

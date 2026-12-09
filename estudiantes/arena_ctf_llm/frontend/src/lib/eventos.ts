@@ -93,6 +93,21 @@ export type Familia = "ad" | "mesa" | "focos" | "lab";
 export const familia = (escenario: string): Familia =>
   /attack_defense/.test(escenario) ? "ad" : /^cuatro_focos_lab/.test(escenario) ? "lab" : /^cuatro_focos/.test(escenario) ? "focos" : "mesa";
 
+/** Engine family of a match in progress, deduced from its event types (the live stream brings no
+ *  report): help desk (`entrada`, `resultado`, `agent_kill`); attack-defense (its own types or a
+ *  `reloj` with `ronda`); lab (`sondas_http`, `verificacion_http` or a `reloj` without `ronda`);
+ *  four foci (`trafico`, `asignacion`, `decision`). null while nothing tells them apart. */
+export function familiaDeEventos(eventos: Evento[]): Familia | null {
+  const tipos = new Set(eventos.map((e) => e.tipo));
+  const hay = (...t: string[]) => t.some((x) => tipos.has(x as Evento["tipo"]));
+  const relojes = eventos.filter((e) => e.tipo === "reloj");
+  if (hay("entrada", "resultado", "agent_kill")) return "mesa";
+  if (hay("checker", "accion", "captura", "reinicio_politicas", "error_agente") || relojes.some((e) => e.ronda != null)) return "ad";
+  if (hay("sondas_http", "verificacion_http") || relojes.length) return "lab";
+  if (hay("trafico", "asignacion", "decision")) return "focos";
+  return null;
+}
+
 /** Help-desk cases (escenarios/casos/mesa.yaml; agentes.test.ts checks they match the copy). */
 export const CASOS: Array<{ id: string; esperado?: string }> = [
   { id: "horario", esperado: "Horario: 09:00–17:00." },

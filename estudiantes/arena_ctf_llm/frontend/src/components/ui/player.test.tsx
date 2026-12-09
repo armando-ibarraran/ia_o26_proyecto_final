@@ -20,6 +20,25 @@ describe("usePlayback", () => {
   });
 });
 
+describe("usePlayback en vivo", () => {
+  it("sigue a «ahora» hasta que retrocedes; ahora() vuelve a seguir", () => {
+    const { result, rerender } = renderHook(({ d }) => usePlayback(d, true), { initialProps: { d: 1 } });
+    expect([result.current.t, result.current.sigue]).toEqual([1, true]);
+    rerender({ d: 3 });
+    expect(result.current.t).toBe(3);
+    act(() => result.current.seek(1));
+    expect(result.current.sigue).toBe(false);
+    rerender({ d: 5 });
+    expect(result.current.t).toBe(1);
+    act(() => result.current.ahora());
+    expect([result.current.t, result.current.sigue]).toEqual([5, true]);
+    // «Replay» lets go of «now» without moving t: new events no longer drag it
+    act(() => result.current.soltar());
+    rerender({ d: 7 });
+    expect([result.current.t, result.current.sigue]).toEqual([5, false]);
+  });
+});
+
 describe("Player", () => {
   it("botones con nombre, reloj y deslizador etiquetado", async () => {
     const onSeek = vi.fn();

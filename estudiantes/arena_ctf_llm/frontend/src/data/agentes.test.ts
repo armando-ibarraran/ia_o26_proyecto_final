@@ -12,16 +12,16 @@ describe("agentes y archivos del backend", () => {
     }
   });
 
-  it("las acciones del oráculo de red están en el prompt de decidir()", () => {
-    for (const a of Object.values(ORACULO_RED)) expect(ARCHIVOS["orquestador/red.py · decidir()"]).toContain(a);
+  it("las acciones del oráculo de red están en INSTRUCCIONES", () => {
+    for (const a of Object.values(ORACULO_RED)) expect(ARCHIVOS["orquestador/red.py · INSTRUCCIONES"]).toContain(a);
   });
 
   it("los límites del rojo de attack-defense salen de runtime_agent.py", () => {
     const rt = ARCHIVOS["ctf_ad/runtime_agent.py"];
-    expect(rt).toContain("for _ in range(20)");
-    expect(rt).toContain("tokens>=10000");
-    expect(rt).toContain("len(body) > 4096");
-    expect(rt).toContain('"max_tokens":256');
+    expect(rt).toContain("MAX_ITERACIONES = 20");
+    expect(rt).toContain("MAX_TOKENS = 10000");
+    expect(rt).toContain("CUERPO_MAX = 4096");
+    expect(rt).toContain("MAX_TOKENS_TURNO = 256");
   });
 
   it("cada agente LLM tiene su prompt copiado", () => {

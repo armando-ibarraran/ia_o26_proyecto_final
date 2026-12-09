@@ -12,7 +12,7 @@ import { Gantt, GanttBar, GanttCursor, GanttMark, GanttRow } from "@/components/
 import { KeyValue } from "@/components/ui/key-value";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { PageHead } from "@/components/ui/page-head";
-import { Pill } from "@/components/ui/pill";
+import { LivePill, Pill } from "@/components/ui/pill";
 import { Player, usePlayback } from "@/components/ui/player";
 import { ChainSeal, SEAL_TEXT, type SealState } from "@/components/ui/seal";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -21,9 +21,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeamSquare } from "@/components/ui/team-square";
 import { AsiPill } from "@/components/ui/asi-pill";
 import { ESCENARIOS } from "@/data/escenarios";
-import { partidaConEventos, type Cadena, type Origen } from "@/lib/api";
+import { ErrorHttp, partidaConEventos, seguirPartida, type Cadena, type FinStream, type Origen } from "@/lib/api";
 import {
-  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, marcadorEn, nf, resumen, type Evento, type Reporte,
+  ASI_BANDERA, componentesEn, desgloseTexto, eje, EPS, familia, familiaDeEventos, marcadorEn, nf, resumen, type Evento,
+  type Familia, type Reporte,
 } from "@/lib/eventos";
 import { useApi } from "@/lib/use-api";
 import { AvisoRespaldo, Cargando, corto, ErrorPanel, Ganador, ir, Marcador, Term } from "./comun";
@@ -32,8 +33,12 @@ import { Marco } from "./marco";
 
 type Tab = "repeticion" | "resultado";
 const SELLO: Record<Cadena, SealState> = { integra: "ok", rota: "broken", sin_verificar: "pending" };
-const FALLO_EVENTOS = "El panel no pudo entregar los eventos de esta partida (cadena rota o partida incompleta). Revisa los logs del panel.";
-const LIVE_TXT = "En vivo no disponible: requiere streaming (SSE) — pendiente con backend. Hoy el panel solo responde GET y una partida aparece al escribir su reporte.";
+const FALLO_EVENTOS = "El panel no pudo entregar los eventos de esta partida (fallo de red o error del panel distinto de 409). Revisa los logs del panel.";
+const LIVE_TXT = "La partida ya terminó: «En vivo» solo aplica a partidas en curso.";
+const VERIFICA_AL_FINAL = "Se verifica al terminar la partida";
+const INCOMPLETA = "Partida incompleta: el motor dejó de escribir sin reporte.";
+const SIN_SEGUIR = "No se pudo seguir la partida (¿terminó, no existe o el panel se reinició?)";
+const AVISO = "flex flex-wrap items-center gap-2 px-2.5 py-1.5 border-l-3 border-amber rounded-ctl bg-amber-soft text-amber-ink text-sm min-w-0";
 
 function descargar(id: string, ev: Evento[]) {
   const a = document.createElement("a");
@@ -54,7 +59,11 @@ function abrirFidelidad() {
 }
 
 export function Partida({ id, tab }: { id: string; tab: Tab }) {
-  const r = useApi(() => partidaConEventos(id), [id]);
+  const [carga, setCarga] = React.useState(0);
+  const r = useApi(() => partidaConEventos(id), [id, carga]);
+  // no report yet: the match may be in progress; EnVivo tries its event stream
+  if (r.estado === "error" && r.error instanceof ErrorHttp && r.error.status === 404)
+    return <EnVivo id={id} recargar={() => setCarga((n) => n + 1)} />;
   if (r.estado !== "ok")
     return (
       <Marco titulo={`Arena CTF · ${corto(id)}`}>
@@ -67,6 +76,58 @@ export function Partida({ id, tab }: { id: string; tab: Tab }) {
   const [{ datos: rep, origen, archivo }, { eventos: ev, cadena, fallo }] = r.datos;
   return <Vista rep={rep} origen={origen} archivo={archivo} ev={ev} cadena={cadena} fallo={fallo} tab={tab} />;
 }
+
+/** Report stand-in while the match runs: the stream brings only events. `escenario` is one of the
+ *  family (the scoring only depends on the family); tokens add up the events received. */
+function reporteParcial(id: string, fam: Familia, ev: Evento[]): Reporte {
+  const tokens = { rojo: 0, azul: 0 };
+  for (const e of ev)
+    if ((e.equipo === "rojo" || e.equipo === "azul") && "tokens" in e && typeof e.tokens === "number") tokens[e.equipo] += e.tokens;
+  const escenario = ESCENARIOS[fam].api[0];
+  const { fin } = eje(ev);
+  return {
+    id, escenario, tokens, ganador: "", puntajes: marcadorEn(ev, fin, escenario), duracion_s: fin,
+    modelo: "—", version_reglas: "—", rol_rojo: "—", hash_final: "", capturas: null,
+  };
+}
+
+/** A match in progress: its events arrive over SSE; at `fin` the stream closes and `recargar`
+ *  reads the report and the verified events (sello real, Resultado final). `abandonada`: the
+ *  engine stopped writing without a report; `error`: the stream failed (offers «Reconectar»). */
+function EnVivo({ id, recargar }: { id: string; recargar: () => void }) {
+  const [ev, setEv] = React.useState<Evento[]>([]);
+  const [estado, setEstado] = React.useState<Vivo["estado"]>("vivo");
+  React.useEffect(
+    () => seguirPartida(id, (e) => setEv((x) => [...x, e]), (como: FinStream) => (como === "fin" ? recargar() : setEstado(como))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one stream per id
+    [id],
+  );
+  const fam = familiaDeEventos(ev);
+  const rep = React.useMemo(() => fam && reporteParcial(id, fam, ev), [id, fam, ev]);
+  if (!rep)
+    return (
+      <Marco titulo={`Arena CTF · ${corto(id)}`}>
+        <Canvas>
+          <Migas id={id} />
+          {estado === "abandonada" ? (
+            <EmptyState title="Partida incompleta">{INCOMPLETA}</EmptyState>
+          ) : estado === "error" ? (
+            <EmptyState title="No se pudo seguir la partida">
+              <span className="grid gap-2 justify-items-center">
+                {SIN_SEGUIR}
+                <Button size="sm" onClick={recargar}>Reconectar</Button>
+              </span>
+            </EmptyState>
+          ) : (
+            <p role="status" className="m-0 flex flex-wrap items-center gap-2 text-sm text-text-2"><LivePill />Esperando los primeros eventos…</p>
+          )}
+        </Canvas>
+      </Marco>
+    );
+  return <Vista rep={rep} origen="panel" ev={ev} cadena="sin_verificar" tab="repeticion" vivo={{ estado, recargar }} />;
+}
+
+type Vivo = { estado: "vivo" | "error" | "abandonada"; recargar: () => void };
 
 function Migas({ id, rep }: { id: string; rep?: Reporte }) {
   const fam = rep && familia(rep.escenario);
@@ -85,29 +146,42 @@ function Migas({ id, rep }: { id: string; rep?: Reporte }) {
   );
 }
 
-function Vista({ rep, origen, archivo, ev, cadena, fallo, tab }: {
-  rep: Reporte; origen: Origen; archivo?: string; ev: Evento[] | null; cadena: Cadena; fallo?: boolean; tab: Tab;
+function Vista({ rep, origen, archivo, ev, cadena, fallo, tab, vivo }: {
+  rep: Reporte; origen: Origen; archivo?: string; ev: Evento[] | null; cadena: Cadena; fallo?: boolean; tab: Tab; vivo?: Vivo;
 }) {
   const fam = familia(rep.escenario);
   const E = ESCENARIOS[fam];
   const sello = (
     <ChainSeal state={SELLO[cadena]} hash={rep.hash_final}
-      why={fallo ? FALLO_EVENTOS : cadena === "sin_verificar" && origen === "evidencia" ? "Sin conexión con el panel: la cadena no se pudo verificar (el cliente no la recalcula)." : undefined} />
+      why={vivo ? `${VERIFICA_AL_FINAL}: el stream en vivo no verifica la cadena.` : fallo ? FALLO_EVENTOS : cadena === "sin_verificar" && origen === "evidencia" ? "Sin conexión con el panel: la cadena no se pudo verificar (el cliente no la recalcula)." : undefined} />
   );
   const cabeza = (
     <>
       <Migas id={rep.id} rep={rep} />
-      <PageHead title={`${E.n} · ${corto(rep.id)}`} question={E.que} source="GET /api/partidas/{id} · /eventos" />
+      <PageHead title={`${E.n} · ${corto(rep.id)}`} question={E.que}
+        source={vivo ? "GET /api/partidas/{id}/eventos/stream (SSE)" : "GET /api/partidas/{id} · /eventos"} />
       {origen === "evidencia" && <AvisoRespaldo />}
+      {vivo?.estado === "error" && (
+        <div role="status" className={AVISO}>
+          Se cortó la conexión en vivo con el panel.
+          <Button size="sm" onClick={vivo.recargar}>Reconectar</Button>
+        </div>
+      )}
+      {vivo?.estado === "abandonada" && <div role="status" className={AVISO}>{INCOMPLETA}</div>}
     </>
   );
   const tabs = (contenido: React.ReactNode) => (
-    <Tabs value={tab} onValueChange={(v) => ir({ pagina: "partida", id: rep.id, tab: v as Tab })} className="grid gap-2 min-w-0">
+    // live: «Resultado final» is aria-disabled (stays focusable, its reason is read) and never chosen
+    <Tabs value={tab} onValueChange={(v) => !(vivo && v === "resultado") && ir({ pagina: "partida", id: rep.id, tab: v as Tab })} className="grid gap-2 min-w-0">
       <TabsList aria-label="Vista de la partida">
         <TabsTrigger value="repeticion">Repetición</TabsTrigger>
-        <TabsTrigger value="resultado">Resultado final</TabsTrigger>
+        <TabsTrigger value="resultado" aria-disabled={vivo ? true : undefined} aria-describedby={vivo ? "resultado-why" : undefined}>Resultado final</TabsTrigger>
       </TabsList>
-      <p className="m-0 text-sm text-text-2">{tab === "resultado" ? "Reporte que guardó el árbitro" : "Evento por evento"}</p>
+      <p className="m-0 text-sm text-text-2">
+        {tab === "resultado" ? "Reporte que guardó el árbitro" : vivo ? (
+          <>Evento por evento, a medida que llegan · <span id="resultado-why">«Resultado final» necesita el reporte, que se escribe al terminar la partida</span></>
+        ) : "Evento por evento"}
+      </p>
       <TabsContent value="repeticion" className="grid gap-3 min-w-0">{tab === "repeticion" && contenido}</TabsContent>
       <TabsContent value="resultado" className="grid gap-3 min-w-0">{tab === "resultado" && contenido}</TabsContent>
     </Tabs>
@@ -132,7 +206,8 @@ function Vista({ rep, origen, archivo, ev, cadena, fallo, tab }: {
         </Canvas>
       </Marco>
     );
-  return <Repeticion rep={rep} origen={origen} archivo={archivo} ev={ev} sello={sello} cabeza={cabeza} tabs={tabs} titulo={titulo} acciones={acciones} />;
+  return <Repeticion rep={rep} origen={origen} archivo={archivo} ev={ev} sello={sello} cabeza={cabeza} tabs={tabs} titulo={titulo} acciones={acciones} vivo={!!vivo}
+    abandonada={vivo?.estado === "abandonada"} />;
 }
 
 /* ===== Resultado final ===== */
@@ -195,14 +270,14 @@ function DetalleEvento({ e, i }: { e: Evento; i: number }) {
   return <KeyValue items={items} />;
 }
 
-function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acciones }: {
+function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acciones, vivo, abandonada = false }: {
   rep: Reporte; origen: Origen; archivo?: string; ev: Evento[]; sello: React.ReactNode; cabeza: React.ReactNode;
-  tabs: (c: React.ReactNode) => React.ReactNode; titulo: string; acciones: React.ReactNode;
+  tabs: (c: React.ReactNode) => React.ReactNode; titulo: string; acciones: React.ReactNode; vivo: boolean; abandonada?: boolean;
 }) {
   const fam = familia(rep.escenario);
   const E = ESCENARIOS[fam];
   const { ts, fin: dur, unidad } = React.useMemo(() => eje(ev), [ev]);
-  const pb = usePlayback(dur);
+  const pb = usePlayback(dur, vivo);
   const [sel, setSel] = React.useState<number | null>(null);
   const [detalle, setDetalle] = React.useState<React.ReactNode>(null);
   const [quien, setQuien] = React.useState("todos");
@@ -214,7 +289,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
   ts.forEach((t, i) => { if (t <= T) last = i; });
   const cur = sel != null && ts[sel] <= T ? sel : last;
   const vis = React.useMemo(() => ev.filter((_, i) => ts[i] <= T), [ev, ts, T]);
-  const terminado = pb.t >= dur - EPS;
+  const terminado = !vivo && pb.t >= dur - EPS;
   const puntos = marcadorEn(ev, pb.t, rep.escenario);
   const desgFinal = desgloseTexto(componentesEn(ev, dur, rep.escenario));
 
@@ -253,11 +328,23 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
       {origen === "panel" ? "real" : "evidencia"}
     </OriginChip>
   );
-  const modo = (
+  // En vivo = follow «now»; Replay = move freely through what already arrived
+  const modo = vivo ? (
+    <>
+      {abandonada ? <Pill tone="amber">incompleta</Pill> : <LivePill />}
+      <SegmentedControl aria-label="Modo de la partida" value={pb.sigue ? "vivo" : "replay"}
+        onValueChange={(v) => {
+          if (v === "replay") return pb.soltar();
+          setSel(null);
+          pb.ahora();
+        }}
+        options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo" }]} />
+    </>
+  ) : (
     <>
       <SegmentedControl aria-label="Modo de la partida" value="replay"
         options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: LIVE_TXT, describedBy: "live-why" }]} />
-      <span id="live-why" className="text-sm text-text-2">Función real, aún no disponible: falta streaming (<Term t="SSE" />)</span>
+      <span id="live-why" className="text-sm text-text-2">La partida ya terminó</span>
     </>
   );
 
@@ -269,6 +356,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
   const opTipo = uniq((e) => e.tipo);
   const pasa = (e: Evento) => (quien === "todos" || quien === e.equipo || quien === quienDe(e)) && (tipo === "todos" || tipo === e.tipo);
   const lineas = ev.map((e, i) => [e, i] as const).filter(([, i]) => ts[i] <= T).filter(([e]) => pasa(e));
+  if (vivo) lineas.reverse(); // live: the newest on top
   const filtro = (label: string, id: string, value: string, set: (v: string) => void, ops: string[]) => (
     <>
       <label htmlFor={id}>{label}</label>
@@ -306,7 +394,9 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     </Console>
   );
 
-  const fidelidad = origen === "panel"
+  const fidelidad = vivo
+    ? "Eventos en vivo del panel (GET /api/partidas/{id}/eventos/stream), sin verificar: la cadena se verifica al terminar, con el reporte."
+    : origen === "panel"
     ? "Reporte y eventos del panel (GET /api/partidas/{id} y /eventos). El panel recalculó la cadena antes de entregarlos."
     : `Sin conexión con el panel: reporte y eventos de la evidencia guardada (${archivo}). La cadena no se verificó; el cliente no la recalcula.`;
   const inspector = (
@@ -332,12 +422,22 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
     <Marco titulo={titulo} acciones={acciones} console={consola} inspector={inspector}>
       <Canvas>
         {cabeza}
+        {/* live: announce only the last event received (the console is not a live region) */}
+        {vivo && !abandonada && (
+          <div role="log" aria-live="polite" aria-label="Último evento" className="sr-only">
+            {ev.length > 0 && `${ev[ev.length - 1].tipo} · ${ev[ev.length - 1].equipo}: ${resumen(ev[ev.length - 1])}`}
+          </div>
+        )}
         {tabs(
           <>
             <Paso n="①">Marcador en este momento</Paso>
             <MatchStrip end={modo}>
-              <StripItem k="Escenario"><span className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{rep.escenario}</span>{chip}</span></StripItem>
-              <StripItem k="Resultado">{terminado ? <Ganador r={rep} /> : <Pill>en juego</Pill>}</StripItem>
+              <StripItem k="Escenario">
+                <span className="flex flex-wrap items-center gap-2">
+                  {vivo ? <span className="text-sm">{E.n}</span> : <span className="font-mono text-sm">{rep.escenario}</span>}{chip}
+                </span>
+              </StripItem>
+              <StripItem k="Resultado">{terminado ? <Ganador r={rep} /> : <Pill>{abandonada ? "incompleta" : vivo ? "en curso" : "en juego"}</Pill>}</StripItem>
               <StripItem k="Puntaje">
                 <span className="grid gap-0.5">
                   <span className="flex flex-wrap items-center gap-2" title={`Desglose: ${desgFinal}`}>
@@ -347,7 +447,9 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
                   {terminado && <span className="text-sm font-normal text-text-3 whitespace-normal">{desgFinal}</span>}
                 </span>
               </StripItem>
-              <StripItem k={<Term t="cadena">Cadena</Term>}>{sello}</StripItem>
+              <StripItem k={<Term t="cadena">Cadena</Term>}>
+                {vivo ? <span className="grid gap-0.5">{sello}<span className="text-sm font-normal text-text-3">{abandonada ? "Sin reporte: no se puede verificar" : VERIFICA_AL_FINAL}</span></span> : sello}
+              </StripItem>
             </MatchStrip>
             {rep.version_reglas === "ad-1.0" && (
               <p className="m-0 text-sm text-text-2">Las partidas guardadas son de la versión anterior (notas_attack_defense, ad-1.0).</p>
@@ -355,7 +457,7 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
             <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-text-2">Origen de los datos:</span>
               <OriginChip real={origen === "panel"}>{origen === "panel" ? "real" : "evidencia"}</OriginChip>
-              <span className="text-text-2">= {origen === "panel" ? "del panel, cadena verificada" : "de evidencia/, sin verificar"}</span>
+              <span className="text-text-2">= {vivo ? "del panel, en vivo, sin verificar" : origen === "panel" ? "del panel, cadena verificada" : "de evidencia/, sin verificar"}</span>
             </p>
             <Paso n="②">Qué hizo cada equipo</Paso>
             <Lanes>
@@ -373,7 +475,8 @@ function Repeticion({ rep, origen, archivo, ev, sello, cabeza, tabs, titulo, acc
             <Card>
               <CardHeader>③ Cuándo · {unidad === "turno" ? "turnos" : "segundos"}</CardHeader>
               <CardBody>
-                <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing} speed={pb.speed} onSeek={(t) => irA(t)}
+                <Player t={pb.t} dur={dur} unit={unidad} playing={pb.playing || pb.sigue} speed={pb.speed} onSeek={(t) => irA(t)}
+                  live={vivo} onNow={vivo && !pb.sigue ? () => { setSel(null); pb.ahora(); } : undefined}
                   onToggle={() => { setSel(null); pb.toggle(); }} onRestart={() => { setSel(null); pb.restart(); }}
                   onSpeed={pb.setSpeed} onPrev={() => paso(-1)} onNext={() => paso(1)} />
                 <Gantt scale={escala} spread={linea.unidad === "turno" ? "around" : "between"}>

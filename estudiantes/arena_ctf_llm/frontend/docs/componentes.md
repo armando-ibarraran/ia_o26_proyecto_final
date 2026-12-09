@@ -38,12 +38,12 @@ Lista desplegable (Radix): teclado, typeahead y portal. Se usa en los filtros de
 Elegir una opción entre pocas (velocidad del reproductor, modo Replay / En vivo). Usa `role="group"`; cada opción tiene `aria-pressed`; las flechas, Home y End mueven y eligen.
 - Import: `import { SegmentedControl } from "@/components/ui/segmented-control";`
 - Props: `options: { value, label, ariaLabel?, disabled?, title?, describedBy? }[]`, `value?`, `defaultValue?`, `onValueChange?`, y `aria-label` o `aria-labelledby`.
-- Una opción `disabled` lleva `aria-disabled`: sigue enfocable para que se lea su motivo (`title` y `describedBy`, el id del texto que lo explica), pero nunca se elige. Así va «En vivo».
+- Una opción `disabled` lleva `aria-disabled`: sigue enfocable para que se lea su motivo (`title` y `describedBy`, el id del texto que lo explica), pero nunca se elige. Así va «En vivo» en una partida terminada.
 - Referencia: `.seg`, `.seg__opt` y `.seg__opt[aria-disabled]`.
 ```tsx
 <SegmentedControl aria-label="Modo de la partida" value="replay"
-  options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "Falta streaming (SSE)", describedBy: "live-why" }]} />
-<span id="live-why">Función real, aún no disponible: falta streaming (SSE)</span>
+  options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "La partida ya terminó", describedBy: "live-why" }]} />
+<span id="live-why">La partida ya terminó</span>
 ```
 
 ### ThemeSelect
@@ -65,7 +65,7 @@ Etiqueta de estado, rol o tipo de evento.
   - cuatro focos y laboratorio: `sondas_http` gris, `trafico` rojo, `asignacion` azul, `verificacion_http` morado, `decision` morado.
   - común: `fin` verde. Un tipo desconocido sale gris.
 - `DevNote` es la pastilla «nota dev»: marca una anotación de desarrollo dentro de una pantalla (por ejemplo, la fuente del encabezado o el comando para lanzar). No es parte del producto.
-- `LivePill` es «EN VIVO» con un punto que late (`animate-live`; se detiene con `prefers-reduced-motion`). Hoy no se usa: «en vivo» está deshabilitado hasta que exista streaming (SSE).
+- `LivePill` es «EN VIVO» con un punto que late (`animate-live`; se detiene con `prefers-reduced-motion`). Marca las partidas en curso (lista y franja de la partida).
 - Referencia: `.pill`, `--blue`…`--purple`, `--tag`, `.v3-dev` y `.v3-live`.
 ```tsx
 <Pill tone="amber">parcial</Pill>
@@ -140,7 +140,7 @@ Tabla densa con scroll horizontal propio.
 ### Tabs
 Pestañas (Radix). Se mueven con flechas, Home y End. La partida tiene dos: Repetición y Resultado final.
 - Import: `import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";`
-- Props: las de Radix; `TabsList` recibe `bare` (sin borde inferior).
+- Props: las de Radix; `TabsList` recibe `bare` (sin borde inferior). Un `TabsTrigger` con `aria-disabled` se atenúa y sigue enfocable; quien lo usa ignora ese valor en `onValueChange` y apunta `aria-describedby` al motivo (así va «Resultado final» mientras la partida sigue en curso).
 - Referencia: `.tabs`, `.tab` y `.tabs--bare`.
 ```tsx
 <Tabs defaultValue="repeticion">
@@ -221,8 +221,8 @@ Línea de tiempo en segundos (en la mesa de ayuda, en turnos). Las posiciones so
 ### Player y usePlayback
 Reproductor de la partida: un solo estado, `t` (segundo o turno), manda en el marcador, las tarjetas, la línea de tiempo, la consola y el inspector.
 - Import: `import { Player, usePlayback, clockText } from "@/components/ui/player";`
-- `usePlayback(dur)` devuelve `{ t, playing, speed, setSpeed, seek, toggle, restart }`. Empieza en `t = dur` (la partida terminada), avanza cada 100 ms a `speed` (1×, 4× o 16×) y se detiene en `dur`; `seek(t)` pausa y fija `t`.
-- Props de `Player`: `t`, `dur`, `unit` (`segundo | turno`), `playing`, `speed` y los manejadores `onSeek`, `onToggle`, `onRestart`, `onSpeed`, `onPrev` y `onNext`.
+- `usePlayback(dur, vivo?)` devuelve `{ t, playing, speed, setSpeed, seek, toggle, restart, sigue, ahora, soltar }`. Empieza en `t = dur` (la partida terminada), avanza cada 100 ms a `speed` (1×, 4× o 16×) y se detiene en `dur`; `seek(t)` pausa y fija `t`. Con `vivo`, `dur` es «ahora» y crece con cada evento: mientras `sigue`, `t` lo acompaña; retroceder, pausar, reiniciar o `soltar()` deja de seguir y `ahora()` vuelve.
+- Props de `Player`: `t`, `dur`, `unit` (`segundo | turno`), `playing`, `speed` y los manejadores `onSeek`, `onToggle`, `onRestart`, `onSpeed`, `onPrev` y `onNext`. Opcionales: `live` (el reloj añade «(ahora)») y `onNow` (muestra «Ir a ahora»; pásalo solo cuando `t` va detrás).
 - Trae ⏮ «Ir al inicio», ◀ «Evento anterior», ▶/⏸ «Reproducir»/«Pausar», ▶ «Evento siguiente» (botones con nombre), la velocidad (`SegmentedControl`), el reloj («12.0/30.0 s» o «turno 2/3»), «Reproducir desde el inicio» y un `input range` con `aria-label` y `aria-valuetext`.
 - Referencia: `.v3-play`, `.v3-clock` y `.v3-range`.
 ```tsx

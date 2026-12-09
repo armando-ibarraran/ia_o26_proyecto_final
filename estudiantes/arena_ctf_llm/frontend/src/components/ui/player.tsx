@@ -8,15 +8,23 @@ export type Unit = "segundo" | "turno";
 const SPEEDS = ["1", "4", "16"] as const;
 
 /** One state rules the replay: t (second, or turn in the help desk). Starts at the end, plays at
- *  1×/4×/16× and stops at `dur`. Every control only sets t. */
-export function usePlayback(dur: number) {
+ *  1×/4×/16× and stops at `dur`. Every control only sets t.
+ *  `vivo` (a match in progress): `dur` is «now» and grows with each event; while `sigue` is true t
+ *  follows it. Moving back, pausing, restarting or `soltar()` stops following; `ahora()` (or
+ *  reaching `dur` while playing) resumes it. */
+export function usePlayback(dur: number, vivo = false) {
   const [t, setT] = React.useState(dur);
   const [playing, setPlaying] = React.useState(false);
   const [speed, setSpeed] = React.useState(1);
+  const [sigue, setSigue] = React.useState(true);
   React.useEffect(() => {
+    if (vivo) {
+      if (sigue) setT(dur);
+      return;
+    }
     setT(dur);
     setPlaying(false);
-  }, [dur]);
+  }, [dur, vivo, sigue]);
   React.useEffect(() => {
     if (!playing) return;
     let last = performance.now();
@@ -29,28 +37,47 @@ export function usePlayback(dur: number) {
     return () => clearInterval(id);
   }, [playing, speed, dur]);
   React.useEffect(() => {
-    if (playing && t >= dur) setPlaying(false);
-  }, [playing, t, dur]);
+    if (playing && t >= dur) {
+      setPlaying(false);
+      if (vivo) setSigue(true);
+    }
+  }, [playing, t, dur, vivo]);
   const seek = React.useCallback((x: number) => {
     setPlaying(false);
     setT(Math.max(0, Math.min(dur, x)));
-  }, [dur]);
+    if (vivo) setSigue(x >= dur);
+  }, [dur, vivo]);
   const toggle = () => {
     if (playing) return setPlaying(false);
-    if (t >= dur) setT(0);
+    if (vivo && sigue) return setSigue(false); // «Pausar» while following now
+    if (t >= dur) {
+      if (vivo) return setSigue(true);
+      setT(0);
+    }
     setPlaying(true);
   };
   const restart = () => {
     setT(0);
     setPlaying(true);
+    if (vivo) setSigue(false);
   };
-  return { t, playing, speed, setSpeed, seek, toggle, restart };
+  const soltar = () => {
+    setPlaying(false);
+    setSigue(false);
+  };
+  const ahora = () => {
+    setPlaying(false);
+    setSigue(true);
+    setT(dur);
+  };
+  return { t, playing, speed, setSpeed, seek, toggle, restart, sigue: vivo && sigue, ahora, soltar };
 }
 
-export const clockText = (t: number, dur: number, unit: Unit) =>
-  unit === "turno" ? `turno ${Math.floor(t + 1e-9)}/${dur}` : `${t.toFixed(1)}/${dur.toFixed(1)} s`;
+export const clockText = (t: number, dur: number, unit: Unit, live = false) =>
+  (unit === "turno" ? `turno ${Math.floor(t + 1e-9)}/${dur}` : `${t.toFixed(1)}/${dur.toFixed(1)} s`) + (live ? " (ahora)" : "");
 
-/** .v3-play — transport (⏮ ◀ ▶/⏸ ▶), speed, clock, «Reproducir desde el inicio» and a labeled range. */
+/** .v3-play — transport (⏮ ◀ ▶/⏸ ▶), speed, clock, «Reproducir desde el inicio» and a labeled range.
+ *  `live`: `dur` is «now» (the clock says so); `onNow` shows «Ir a ahora» (pass it only when t is behind). */
 export function Player({
   t,
   dur,
@@ -63,6 +90,8 @@ export function Player({
   onSpeed,
   onPrev,
   onNext,
+  live = false,
+  onNow,
   className,
 }: {
   t: number;
@@ -76,9 +105,11 @@ export function Player({
   onSpeed: (v: number) => void;
   onPrev: () => void;
   onNext: () => void;
+  live?: boolean;
+  onNow?: () => void;
   className?: string;
 }) {
-  const clock = clockText(t, dur, unit);
+  const clock = clockText(t, dur, unit, live);
   const tb = (label: string, icon: React.ReactNode, fn: () => void) => (
     <Button size="icon-sm" aria-label={label} title={label} onClick={fn}>{icon}</Button>
   );
@@ -97,6 +128,7 @@ export function Player({
         />
         <span className="font-mono text-sm font-semibold tabular-nums whitespace-nowrap">{clock}</span>
         <Button variant="primary" size="sm" onClick={onRestart}><Play aria-hidden />Reproducir desde el inicio</Button>
+        {onNow && <Button size="sm" onClick={onNow}>Ir a ahora</Button>}
       </div>
       <input
         type="range"

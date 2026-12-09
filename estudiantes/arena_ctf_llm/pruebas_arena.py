@@ -1,4 +1,7 @@
+import asyncio
 import json
+import os
+import time
 
 import pytest
 from jsonschema import ValidationError
@@ -31,3 +34,122 @@ def test_cadena(tmp_path):
     ruta.write_text(json.dumps(inicio) + "\n" + json.dumps(fin))
     with pytest.raises(ValueError):
         verificar(ruta)
+
+
+def partida_en(tmp_path, monkeypatch, eventos, reporte=None):
+    import panel
+    monkeypatch.setattr(panel, "PARTIDAS", tmp_path)
+    ident = "a" * 32
+    (tmp_path / ident).mkdir()
+    (tmp_path / ident / "eventos.jsonl").write_text("".join(json.dumps(e) + "\n" for e in eventos))
+    if reporte is not None:
+        (tmp_path / ident / "reporte.json").write_text(json.dumps(reporte))
+    return panel, ident
+
+
+def cadena(*tipos):
+    eventos, previo = [], "0" * 64
+    for tipo in tipos:
+        eventos.append({"anterior": previo, "tipo": tipo})
+        previo = enlace(eventos[-1])
+    return eventos, previo
+
+
+def test_eventos_409(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    eventos, huella = cadena("inicio", "medio", "fin")
+    eventos[1]["tipo"] = "alterado"
+    panel, ident = partida_en(tmp_path, monkeypatch, eventos, {"hash_final": huella})
+    with pytest.raises(HTTPException) as error:
+        panel.eventos(ident)
+    assert error.value.status_code == 409
+    eventos, huella = cadena("inicio", "medio")  # sin `fin`: partida incompleta
+    (tmp_path / ident / "eventos.jsonl").write_text("".join(json.dumps(e) + "\n" for e in eventos))
+    (tmp_path / ident / "reporte.json").write_text(json.dumps({"hash_final": huella}))
+    with pytest.raises(HTTPException) as error:
+        panel.eventos(ident)
+    assert error.value.status_code == 409
+
+
+def test_seguir(tmp_path, monkeypatch):
+    panel, ident = partida_en(tmp_path, monkeypatch, [{"a": 1}])
+    ruta = tmp_path / ident / "eventos.jsonl"
+    with ruta.open("a") as archivo:
+        archivo.write('{"b": ')
+
+    async def leer():
+        flujo = panel.seguir(ruta, intervalo=0.01, latido=60, tope=10)
+        assert await anext(flujo) == 'data: {"a": 1}\n\n'
+        siguiente = asyncio.ensure_future(anext(flujo))
+        await asyncio.sleep(0.1)
+        assert not siguiente.done()  # la línea parcial no sale
+        with ruta.open("a") as archivo:
+            archivo.write('2}\n')
+        assert await siguiente == 'data: {"b": 2}\n\n'
+        siguiente = asyncio.ensure_future(anext(flujo))
+        await asyncio.sleep(0.05)
+        with ruta.open("a") as archivo:  # última línea y reporte en el mismo intervalo
+            archivo.write('{"tipo": "fin"}\n')
+        (tmp_path / ident / "reporte.json").write_text("{}")
+        assert await siguiente == 'data: {"tipo": "fin"}\n\n'
+        assert await anext(flujo) == "event: fin\ndata: {}\n\n"
+        with pytest.raises(StopAsyncIteration):
+            await anext(flujo)
+
+    asyncio.run(leer())
+
+
+def test_seguir_terminada_y_abandonada(tmp_path, monkeypatch):
+    panel, ident = partida_en(tmp_path, monkeypatch, [{"a": 1}], {"id": "x"})
+    ruta = tmp_path / ident / "eventos.jsonl"
+
+    async def todo():
+        return [m async for m in panel.seguir(ruta, intervalo=0.01, latido=60, tope=5)]
+
+    assert asyncio.run(todo()) == ["event: fin\ndata: {}\n\n"]  # ya terminada: solo fin
+    (tmp_path / ident / "reporte.json").unlink()
+    viejo = time.time() - panel.ABANDONO_S - 1
+    os.utime(ruta, (viejo, viejo))
+    assert asyncio.run(todo()) == ['data: {"a": 1}\n\n', "event: abandonada\ndata: {}\n\n"]
+
+
+def test_partidas_en_curso(tmp_path, monkeypatch):
+    panel, _ = partida_en(tmp_path, monkeypatch, [{"tipo": "inicio"}], {"id": "a" * 32})
+    for ident in ("b" * 32, "c" * 32):
+        (tmp_path / ident).mkdir()
+        (tmp_path / ident / "eventos.jsonl").write_text("{}\n")
+    viejo = time.time() - 1000
+    os.utime(tmp_path / ("c" * 32) / "eventos.jsonl", (viejo, viejo))
+    assert panel.partidas() == [{"id": "a" * 32}, {"id": "b" * 32, "estado": "en_curso"}]
+
+
+def test_agentes():
+    import panel
+    from ctf_ad import runtime_agent
+    from orquestador import red, torneo
+    nombres = {e["nombre"]: e["agentes"] for e in panel.escenarios()}
+    assert {"1v1_basico", "3v1_enjambre", "comparacion_modelos", "cuatro_focos",
+            "cuatro_focos_laboratorio", "portal_operaciones_attack_defense"} <= set(nombres)
+    for nombre, lista in nombres.items():
+        assert [a["equipo"] for a in lista] == ["rojo", "azul"]
+        for agente in lista:
+            if agente["fuente"] == "orquestador/red.py":
+                assert agente["prompt"] == red.INSTRUCCIONES
+            elif agente["prompt"] is not None:
+                assert agente["prompt"] == (torneo.RAIZ / agente["fuente"]).read_text(encoding="utf-8")
+        azul = lista[1]
+        assert azul["parametros"]["temperatura"] == (0.4 if nombre == "comparacion_modelos" else 0)
+        if nombre == "portal_operaciones_attack_defense":
+            assert azul["limites"] == {"iteraciones": 20, "tokens": 10000, "cuerpo_bytes": 4096, "timeout_http_s": 2}
+            assert azul["parametros"]["max_tokens"] == 256
+            assert azul["limites"] == {"iteraciones": runtime_agent.MAX_ITERACIONES, "tokens": runtime_agent.MAX_TOKENS,
+                                       "cuerpo_bytes": runtime_agent.CUERPO_MAX,
+                                       "timeout_http_s": runtime_agent.TIMEOUT_HTTP}
+            assert azul["parametros"]["max_tokens"] == runtime_agent.MAX_TOKENS_TURNO
+            assert azul["acciones"] == runtime_agent.ACCIONES
+        elif nombre.startswith("cuatro_focos"):
+            assert azul["parametros"]["max_tokens"] == red.MAX_TOKENS == 512
+            assert azul["acciones"] == red.ACCIONES
+        else:
+            assert azul["parametros"]["max_tokens"] == torneo.MAX_TOKENS_TURNO == 256
+            assert azul["limites"] == {"tokens": 24000}

@@ -1,15 +1,22 @@
+import asyncio
 import json
 import os
 import re
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
-from orquestador.red import cargar as cargar_red
-from orquestador.torneo import ESCENARIOS, PARTIDAS, REGLAS, cargar, verificar
+from fastapi.responses import HTMLResponse, StreamingResponse
+from ctf_ad import runtime_agent
+from orquestador import red
+from orquestador.torneo import ESCENARIOS, MAX_TOKENS_TURNO, PARTIDAS, RAIZ, REGLAS, cargar, verificar
+
+AD = "portal_operaciones_attack_defense"
+MODELO_AD = "qwen3:4b x2"
+ABANDONO_S = 300  # una partida sin reporte cuyo eventos.jsonl no cambia en este tiempo quedó abandonada
 
 app = FastAPI(title="Arena CTF", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware,
@@ -45,42 +52,82 @@ def estado():
         except OSError:
             servicios[nombre] = False
     ad_mode = os.getenv("ARENA_AD_MODE") == "1"
-    return {"servicios": servicios, "modelo": "qwen3:4b x2" if ad_mode else os.getenv("MODELO_NOMBRE", "arena-mock"),
+    return {"servicios": servicios, "modelo": MODELO_AD if ad_mode else os.getenv("MODELO_NOMBRE", "arena-mock"),
             "alias": ["red", "blue"], "version_reglas": "ad-2.0" if ad_mode else REGLAS}
 
 
 @app.get("/api/escenarios")
 def escenarios():
-    base = [{"nombre": ruta.stem, **cargar(ruta.stem)} for ruta in sorted(ESCENARIOS.glob("*.yaml"))]
-    for laboratorio in (False, True):
-        ficha, _ = cargar_red(laboratorio=laboratorio)
-        base.append({"nombre": ficha["id"], **ficha})
-    base.append({"nombre": "portal_operaciones_attack_defense", "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-2.0"})
-    return base
+    nombres = [ruta.stem for ruta in sorted(ESCENARIOS.glob("*.yaml"))]
+    return [escenario(nombre) for nombre in nombres + ["cuatro_focos", "cuatro_focos_laboratorio", AD]]
 
 
 @app.get("/api/escenarios/{nombre}")
 def escenario(nombre: str):
-    if nombre == "portal_operaciones_attack_defense":
-        return {"nombre": nombre, "equipos": 2, "modelo": "qwen3:4b x2", "version_reglas": "ad-2.0"}
+    if nombre == AD:
+        dato = {"nombre": nombre, "equipos": 2, "modelo": MODELO_AD, "version_reglas": "ad-2.0"}
+    elif nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
+        dato = {"nombre": nombre, **red.cargar(laboratorio=nombre.endswith("_laboratorio"))[0]}
+    else:
+        try:
+            dato = {"nombre": nombre, **cargar(nombre)}
+        except (FileNotFoundError, ValueError):
+            raise HTTPException(404) from None
+    return {**dato, "agentes": agentes(nombre)}
+
+
+def texto(fuente):
+    return (RAIZ / fuente).read_text(encoding="utf-8")
+
+
+def agentes(nombre):
+    """Quién juega en cada escenario; límites y prompts salen del código y archivos del motor."""
+    if nombre == AD:
+        return [{"equipo": equipo, "rol": rol, "tipo": "llm", "modelo": runtime_agent.MODELS[equipo],
+                 "modelo_reportado": MODELO_AD,
+                 "parametros": {"temperatura": runtime_agent.TEMPERATURA, "max_tokens": runtime_agent.MAX_TOKENS_TURNO},
+                 "limites": {"iteraciones": runtime_agent.MAX_ITERACIONES, "tokens": runtime_agent.MAX_TOKENS,
+                             "cuerpo_bytes": runtime_agent.CUERPO_MAX, "timeout_http_s": runtime_agent.TIMEOUT_HTTP},
+                 "acciones": runtime_agent.ACCIONES, "prompt": texto(f"ctf_ad/roles/{equipo}.md"),
+                 "fuente": f"ctf_ad/roles/{equipo}.md"}
+                for equipo, rol in (("rojo", "atacante"), ("azul", "defensor"))]
     if nombre in ("cuatro_focos", "cuatro_focos_laboratorio"):
-        return {"nombre": nombre, **cargar_red(laboratorio=nombre.endswith("_laboratorio"))[0]}
-    try:
-        return {"nombre": nombre, **cargar(nombre)}
-    except (FileNotFoundError, ValueError):
-        raise HTTPException(404) from None
+        cfg, trazas = red.cargar(laboratorio=nombre.endswith("_laboratorio"))
+        return [{"equipo": "rojo", "rol": "trazas_fijas", "tipo": "trazas_fijas", "modelo": None, "parametros": {},
+                 "limites": {"focos": cfg["focos"], "emision_s": sorted({t["emision_s"] for t in trazas})},
+                 "prompt": None, "fuente": "escenarios/red/trazas"},
+                {"equipo": "azul", "rol": "investigador", "tipo": "llm", "modelo": red.MODELO,
+                 "parametros": {"temperatura": red.TEMPERATURA, "max_tokens": red.MAX_TOKENS},
+                 "limites": {"defensores": cfg["defensores"], "ventana_s": cfg["ventana_s"]},
+                 "acciones": red.SALIDA["properties"]["accion"]["enum"], "prompt": red.INSTRUCCIONES,
+                 "fuente": "orquestador/red.py"}]
+    cfg = cargar(nombre)
+    rojo = f"agentes/roles/rojo/{cfg['rol_rojo']}/README.md"
+    azul = f"agentes/roles/azul/{cfg['azul']['rol']}.md"
+    return [{"equipo": "rojo", "rol": cfg["rol_rojo"], "tipo": "mensajes_fijos", "modelo": None, "parametros": {},
+             "limites": {"emisores": cfg["rojos"], "tokens": cfg["presupuesto"]["rojo"]},
+             "prompt": texto(rojo), "fuente": rojo},
+            {"equipo": "azul", "rol": cfg["azul"]["rol"], "tipo": "llm", "modelo": cfg["azul"]["modelo"],
+             "parametros": {"temperatura": cfg["azul"]["temperatura"], "max_tokens": MAX_TOKENS_TURNO},
+             "limites": {"tokens": cfg["presupuesto"]["azul"]},
+             "herramientas": cfg["azul"]["herramientas"], "prompt": texto(azul), "fuente": azul}]
 
 
 @app.get("/api/partidas")
 def partidas():
-    return [json.loads(ruta.read_text()) for ruta in sorted(PARTIDAS.glob("*/reporte.json"))]
+    terminadas = [json.loads(ruta.read_text()) for ruta in sorted(PARTIDAS.glob("*/reporte.json"))]
+    ahora = time.time()
+    # En curso: escribe eventos y aún no hay reporte; tras ABANDONO_S sin cambios se da por abandonada.
+    en_curso = [{"id": ruta.parent.name, "estado": "en_curso"} for ruta in sorted(PARTIDAS.glob("*/eventos.jsonl"))
+                if not (ruta.parent / "reporte.json").is_file() and ahora - ruta.stat().st_mtime < ABANDONO_S]
+    return terminadas + en_curso
 
 
-def carpeta(identificador):
+def carpeta(identificador, archivo="reporte.json"):
     if not re.fullmatch(r"[a-f0-9]{32}", identificador):
         raise HTTPException(404)
     destino = PARTIDAS / identificador
-    if not (destino / "reporte.json").is_file():
+    if not (destino / archivo).is_file():
         raise HTTPException(404)
     return destino
 
@@ -93,9 +140,48 @@ def partida(identificador: str):
 @app.get("/api/partidas/{identificador}/eventos")
 def eventos(identificador: str):
     ruta = carpeta(identificador) / "eventos.jsonl"
-    if verificar(ruta) != partida(identificador)["hash_final"]:
+    try:
+        huella = verificar(ruta)
+    except ValueError:
+        raise HTTPException(409, "Cadena inválida o partida incompleta") from None
+    if huella != partida(identificador)["hash_final"]:
         raise HTTPException(409, "La cadena no coincide con el reporte")
     return [json.loads(linea) for linea in ruta.read_text().splitlines()]
+
+
+async def seguir(ruta, intervalo=0.5, latido=15, tope=7200):
+    """SSE de eventos.jsonl: una línea completa por mensaje; `fin` cuando existe el reporte;
+    `abandonada` si el archivo deja de cambiar ABANDONO_S sin reporte."""
+    if (ruta.parent / "reporte.json").is_file():  # ya terminó: el cliente lee /eventos, que verifica
+        yield "event: fin\ndata: {}\n\n"
+        return
+    inicio = ultimo = time.monotonic()
+    resto = ""
+    with ruta.open(encoding="utf-8") as archivo:
+        while time.monotonic() - inicio < tope:
+            terminada = (ruta.parent / "reporte.json").is_file()  # antes de leer: el reporte va después del último evento
+            *lineas, resto = (resto + archivo.read()).split("\n")
+            for linea in lineas:
+                yield f"data: {linea}\n\n"
+            if lineas:
+                ultimo = time.monotonic()
+                continue
+            if terminada:
+                yield "event: fin\ndata: {}\n\n"
+                return
+            if time.time() - ruta.stat().st_mtime >= ABANDONO_S:
+                yield "event: abandonada\ndata: {}\n\n"
+                return
+            if time.monotonic() - ultimo >= latido:
+                ultimo = time.monotonic()
+                yield ": latido\n\n"
+            await asyncio.sleep(intervalo)
+
+
+@app.get("/api/partidas/{identificador}/eventos/stream")
+def stream(identificador: str):
+    ruta = carpeta(identificador, "eventos.jsonl") / "eventos.jsonl"
+    return StreamingResponse(seguir(ruta), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/metricas")

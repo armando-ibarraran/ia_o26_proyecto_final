@@ -15,7 +15,25 @@ export type Origen = "panel" | "evidencia";
 export type Cadena = "integra" | "rota" | "sin_verificar";
 export type Estado = { servicios: Record<string, boolean>; modelo: string; alias: string[]; version_reglas: string };
 export type Metricas = Record<"tokens_por_segundo" | "cache_kv", number | null>;
-export type Escenario = { nombre: string } & Record<string, unknown>;
+/** One agent of /api/escenarios (panel.py `agentes()`): limits and prompts come from the engine. */
+export type AgenteApi = {
+  equipo: "rojo" | "azul";
+  rol: string;
+  tipo: "llm" | "mensajes_fijos" | "trazas_fijas";
+  modelo: string | null;
+  /** attack-defense: what /api/estado reports in AD mode */
+  modelo_reportado?: string;
+  parametros: Record<string, unknown>;
+  limites: Record<string, unknown>;
+  acciones?: string[];
+  herramientas?: string[];
+  prompt: string | null;
+  fuente: string;
+};
+export type Escenario = { nombre: string; agentes: AgenteApi[] } & Record<string, unknown>;
+/** A row of /api/partidas: a finished report, or a match still writing its events. */
+export type EnCurso = { id: string; estado: "en_curso" };
+export type FilaPartida = (Reporte & { estado?: undefined }) | EnCurso;
 
 export const EVIDENCIA: Array<{ reporte: Reporte; eventos: Evento[]; archivo: string }> = [
   { reporte: rep075 as Reporte, eventos: ev075 as Evento[], archivo: "evidencia/2026-12-03-ad-075313d5c33542a08be79acb7319c7a1.json" },
@@ -45,9 +63,9 @@ export const estado = () => pedir<Estado>("/api/estado");
 export const metricas = () => pedir<Metricas>("/api/metricas");
 export const escenarios = () => pedir<Escenario[]>("/api/escenarios");
 
-export async function partidas(): Promise<{ datos: Reporte[]; origen: Origen }> {
+export async function partidas(): Promise<{ datos: FilaPartida[]; origen: Origen }> {
   try {
-    return { datos: await pedir<Reporte[]>("/api/partidas"), origen: "panel" };
+    return { datos: await pedir<FilaPartida[]>("/api/partidas"), origen: "panel" };
   } catch (e) {
     if (sinRed(e)) return { datos: EVIDENCIA.map((x) => x.reporte), origen: "evidencia" };
     throw e;
@@ -66,11 +84,11 @@ export async function partida(id: string): Promise<{ datos: Reporte; origen: Ori
 
 export type Eventos = { eventos: Evento[] | null; cadena: Cadena; origen: Origen; fallo?: boolean };
 
-/** 200 → events with an intact chain (the panel checked it); 409 → broken chain, no events;
- *  no network → evidence events, unverified (the client does not recompute the chain).
- *  With `respaldo` false (the report came from the panel) any other failure is `fallo`, never
- *  evidence: the panel answers 500 without CORS when the chain breaks mid-file or the match is
- *  incomplete, and mixing origins would show evidence events under a panel report. */
+/** 200 → events with an intact chain (the panel checked it); 409 → broken chain (it does not match
+ *  the report, a line was altered or the match has no `fin`), no events; no network → evidence
+ *  events, unverified (the client does not recompute the chain).
+ *  With `respaldo` false (the report came from the panel) any other failure (network, a 5xx) is
+ *  `fallo`, never evidence: mixing origins would show evidence events under a panel report. */
 export async function eventos(id: string, respaldo = true): Promise<Eventos> {
   try {
     return { eventos: await pedir<Evento[]>(`/api/partidas/${id}/eventos`), cadena: "integra", origen: "panel" };
@@ -87,4 +105,24 @@ export async function eventos(id: string, respaldo = true): Promise<Eventos> {
 export async function partidaConEventos(id: string) {
   const p = await partida(id);
   return [p, await eventos(id, p.origen === "evidencia")] as const;
+}
+
+/** How a live stream ended: `fin` (the report exists), `abandonada` (the engine stopped writing
+ *  without a report) or `error` (the stream failed or the server cut it). */
+export type FinStream = "fin" | "abandonada" | "error";
+
+/** Follows a match in progress over SSE (GET /api/partidas/{id}/eventos/stream): one event per
+ *  message, then `onFin` once. The stream is always closed first (no automatic reconnection,
+ *  which would replay from the start). Returns the function that closes it. */
+export function seguirPartida(id: string, onEvento: (e: Evento) => void, onFin: (como: FinStream) => void): () => void {
+  const es = new EventSource(`${API_URL}/api/partidas/${id}/eventos/stream`);
+  const terminar = (como: FinStream) => () => {
+    es.close();
+    onFin(como);
+  };
+  es.onmessage = (m: MessageEvent<string>) => onEvento(JSON.parse(m.data) as Evento);
+  es.addEventListener("fin", terminar("fin"));
+  es.addEventListener("abandonada", terminar("abandonada"));
+  es.onerror = terminar("error");
+  return () => es.close();
 }

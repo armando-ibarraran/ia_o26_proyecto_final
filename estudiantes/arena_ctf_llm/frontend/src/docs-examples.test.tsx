@@ -79,8 +79,8 @@ const EXAMPLES: [string, () => React.ReactElement][] = [
     return (
       <>
 <SegmentedControl aria-label="Modo de la partida" value="replay"
-  options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "Falta streaming (SSE)", describedBy: "live-why" }]} />
-<span id="live-why">Función real, aún no disponible: falta streaming (SSE)</span>
+  options={[{ value: "replay", label: "Replay" }, { value: "vivo", label: "En vivo", disabled: true, title: "La partida ya terminó", describedBy: "live-why" }]} />
+<span id="live-why">La partida ya terminó</span>
       </>
     );
   }],
